@@ -212,6 +212,13 @@ private fun SettingsScreen(
           onClick = nav.onNavigateToSplitTunneling,
       )
 
+      Lists.ItemDivider()
+      ListItemText(
+          R.string.wifi_auto_connect,
+          subtitle = stringResource(R.string.wifi_auto_connect_subtitle),
+          onClick = nav.onNavigateToWifiAutoConnect,
+      )
+
       if (state.showTailnetLock) {
         Lists.ItemDivider()
         ListItemText(
@@ -312,6 +319,7 @@ private fun SettingsPreview() {
                 onNavigateToManagedBy = {},
                 onNavigateToUserSwitcher = {},
                 onNavigateToPermissions = {},
+                onNavigateToWifiAutoConnect = {},
                 onNavigateBackHome = {},
                 onBackToSettings = {},
             ),
