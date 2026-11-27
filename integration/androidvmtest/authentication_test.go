@@ -141,9 +141,7 @@ func (e *androidEnv) peerLogin(t *testing.T) string {
 
 func openAccounts(t *testing.T, e *androidEnv) {
 	t.Helper()
-	openDeepLink(t, e, settingsDeepLink)
-	settings := appString(t, strSettingsTitle)
-	waitForAppNode(t, e, settings, withText(settings))
+	openSettings(t, e)
 	// The row shows the test server's host when signed in and "Accounts" when not.
 	accounts := appString(t, strAccounts)
 	tap(t, e.adb, waitForAppNode(t, e, "the Settings account row", func(n uiNode) bool {
