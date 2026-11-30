@@ -26,6 +26,7 @@ const (
 	strContinue                 = "_continue"
 	strCustomControlDesc        = "custom_control_menu_desc"
 	strCustomControlMenu        = "custom_control_menu"
+	strDNSSettings              = "dns_settings"
 	strDisable                  = "disable"
 	strExitNode                 = "exit_node"
 	strGetStarted               = "getStarted"
@@ -33,6 +34,7 @@ const (
 	strLoginToJoin              = "login_to_join_your_tailnet"
 	strLogoutFailed             = "logout_failed_title"
 	strNone                     = "none"
+	strResolvers                = "resolvers"
 	strSettingsTitle            = "settings_title"
 	strShare                    = "share"
 	strTaildropDirPickerButton  = "taildrop_directory_picker_button"
@@ -40,6 +42,7 @@ const (
 	strTaildropSavedInDirectory = "taildrop_saved_in_directory"
 	strTaildropShareFailedShort = "taildrop_share_failed_short"
 	strTaildropShareFailedTitle = "taildrop_share_failed_title"
+	strUseTSDNS                 = "use_ts_dns"
 )
 
 var smokeStrings = []string{
@@ -56,6 +59,7 @@ var smokeStrings = []string{
 	strContinue,
 	strCustomControlDesc,
 	strCustomControlMenu,
+	strDNSSettings,
 	strDisable,
 	strExitNode,
 	strGetStarted,
@@ -63,6 +67,7 @@ var smokeStrings = []string{
 	strLoginToJoin,
 	strLogoutFailed,
 	strNone,
+	strResolvers,
 	strSettingsTitle,
 	strShare,
 	strTaildropDirPickerButton,
@@ -70,6 +75,7 @@ var smokeStrings = []string{
 	strTaildropSavedInDirectory,
 	strTaildropShareFailedShort,
 	strTaildropShareFailedTitle,
+	strUseTSDNS,
 }
 
 var androidStringEscapes = strings.NewReplacer(`\'`, `'`, `\"`, `"`, `\n`, "\n", `\\`, `\`)
