@@ -9,6 +9,8 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -139,16 +141,24 @@ func withTextPrefixFold(prefix string) func(uiNode) bool {
 
 var boundsRE = regexp.MustCompile(`^\[(\d+),(\d+)\]\[(\d+),(\d+)\]$`)
 
-func (n uiNode) center() (x, y int, err error) {
+func (n uiNode) rect() (image.Rectangle, error) {
 	m := boundsRE.FindStringSubmatch(n.Bounds)
 	if m == nil {
-		return 0, 0, fmt.Errorf("unexpected bounds %q", n.Bounds)
+		return image.Rectangle{}, fmt.Errorf("unexpected bounds %q", n.Bounds)
 	}
 	var v [4]int
 	for i := range v {
 		v[i], _ = strconv.Atoi(m[i+1])
 	}
-	return (v[0] + v[2]) / 2, (v[1] + v[3]) / 2, nil
+	return image.Rect(v[0], v[1], v[2], v[3]), nil
+}
+
+func (n uiNode) center() (x, y int, err error) {
+	r, err := n.rect()
+	if err != nil {
+		return 0, 0, err
+	}
+	return (r.Min.X + r.Max.X) / 2, (r.Min.Y + r.Max.Y) / 2, nil
 }
 
 func dumpUI(adb adbRunner) (uiScreen, error) {
@@ -167,6 +177,14 @@ func dumpUI(adb adbRunner) (uiScreen, error) {
 	return parseUIDump(data)
 }
 
+func screenshot(adb adbRunner) (image.Image, error) {
+	out, err := adb.runOutputAllowError("exec-out", "screencap", "-p")
+	if err != nil {
+		return nil, fmt.Errorf("adb exec-out screencap -p: %v", err)
+	}
+	return png.Decode(strings.NewReader(out))
+}
+
 func pollUI(t *testing.T, adb adbRunner, what string, step func(uiScreen) bool) uiScreen {
 	t.Helper()
 	return pollUIFor(t, adb, what, *waitTimeout, step)
@@ -183,7 +201,13 @@ func pollUIFor(t *testing.T, adb adbRunner, what string, timeout time.Duration, 
 			lastErr = err
 		} else {
 			last = s
-			if step(s) {
+			if title, wait, ok := notResponding(s); ok {
+				if strings.HasPrefix(title, appString(t, strAppName)+" ") {
+					t.Fatalf("Android shows %q", title)
+				}
+				t.Logf("tapping Wait on %q", title)
+				tap(t, adb, wait)
+			} else if step(s) {
 				return s
 			}
 		}
@@ -192,6 +216,12 @@ func pollUIFor(t *testing.T, adb adbRunner, what string, timeout time.Duration, 
 	logUIDiagnostics(t, adb, last, lastErr)
 	t.Fatalf("timed out after %v waiting for %s", timeout, what)
 	return uiScreen{}
+}
+
+func notResponding(s uiScreen) (title string, wait uiNode, ok bool) {
+	wait, ok = s.find(withResourceIDSuffix(":id/aerr_wait"))
+	alert, _ := s.find(withResourceIDSuffix(":id/alertTitle"))
+	return alert.Text, wait, ok
 }
 
 func waitForNode(t *testing.T, adb adbRunner, what string, match func(uiNode) bool) uiNode {
@@ -397,5 +427,23 @@ func TestUIRow(t *testing.T) {
 	}
 	if _, found := (uiScreen{nodes: []uiNode{{Text: "EXIT NODE"}}}).row(withText("EXIT NODE")); found {
 		t.Errorf("row found a row with no clickable node")
+	}
+}
+
+func TestNotResponding(t *testing.T) {
+	const dump = `<hierarchy rotation="0"><node package="android" bounds="[0,0][1080,1920]"><node text="Pixel Launcher isn't responding" resource-id="android:id/alertTitle" bounds="[133,796][947,859]" /><node text="Close app" resource-id="android:id/aerr_close" clickable="true" bounds="[70,898][1010,1024]" /><node text="Wait" resource-id="android:id/aerr_wait" clickable="true" bounds="[70,1024][1010,1150]" /></node></hierarchy>`
+	s, err := parseUIDump(dump)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if title, wait, ok := notResponding(s); !ok || title != "Pixel Launcher isn't responding" || wait.Text != "Wait" {
+		t.Errorf("notResponding = %q, %+v, %v; want the Pixel Launcher title and the Wait button", title, wait, ok)
+	}
+	normal, err := parseUIDump(sampleUIDump)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := notResponding(normal); ok {
+		t.Errorf("notResponding found a dialog on a normal screen")
 	}
 }
