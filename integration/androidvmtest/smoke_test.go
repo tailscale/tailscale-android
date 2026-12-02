@@ -28,6 +28,20 @@ func TestAndroidSmoke(t *testing.T) {
 		logInToCustomControlServer(t, e)
 		loggedIn = true
 	})
+	t.Run("App displays in Light Mode", func(t *testing.T) {
+		if !loggedIn {
+			t.Skip("needs Log in to a custom control server to pass")
+		}
+		recordScreen(t, e.adb)
+		appDisplaysIn(t, e, lightTheme, darkTheme)
+	})
+	t.Run("App displays in Dark Mode", func(t *testing.T) {
+		if !loggedIn {
+			t.Skip("needs Log in to a custom control server to pass")
+		}
+		recordScreen(t, e.adb)
+		appDisplaysIn(t, e, darkTheme, lightTheme)
+	})
 	t.Run("Taildrop Send", func(t *testing.T) {
 		if !loggedIn {
 			t.Skip("needs Log in to a custom control server to pass")
