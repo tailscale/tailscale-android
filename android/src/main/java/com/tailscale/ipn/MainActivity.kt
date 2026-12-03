@@ -20,6 +20,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -49,8 +50,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -94,6 +97,7 @@ import com.tailscale.ipn.ui.navigation.SplitTunnelingRoute
 import com.tailscale.ipn.ui.navigation.SubnetRoutingRoute
 import com.tailscale.ipn.ui.navigation.TaildropDirRoute
 import com.tailscale.ipn.ui.navigation.TailnetLockRoute
+import com.tailscale.ipn.ui.navigation.TailnetsRoute
 import com.tailscale.ipn.ui.navigation.UserSwitcherRoute
 import com.tailscale.ipn.ui.notifier.Notifier
 import com.tailscale.ipn.ui.theme.AppTheme
@@ -129,6 +133,7 @@ import com.tailscale.ipn.ui.view.SubnetRoutingView
 import com.tailscale.ipn.ui.view.TaildropDirView
 import com.tailscale.ipn.ui.view.TaildropDirectoryPickerPrompt
 import com.tailscale.ipn.ui.view.TailnetLockSetupView
+import com.tailscale.ipn.ui.view.TailnetsView
 import com.tailscale.ipn.ui.view.UserSwitcherView
 import com.tailscale.ipn.ui.viewModel.AppViewModel
 import com.tailscale.ipn.ui.viewModel.CustomLoginNav
@@ -138,6 +143,8 @@ import com.tailscale.ipn.ui.viewModel.MainViewModelFactory
 import com.tailscale.ipn.ui.viewModel.PermissionsViewModel
 import com.tailscale.ipn.ui.viewModel.SettingsNav
 import com.tailscale.ipn.ui.viewModel.UserSwitcherNav
+import com.tailscale.ipn.util.AppRestarter
+import com.tailscale.ipn.util.DebugSettings
 import com.tailscale.ipn.util.ShareFileHelper
 import com.tailscale.ipn.util.TSLog
 import kotlinx.coroutines.Dispatchers
@@ -148,6 +155,7 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
   private lateinit var navController: NavHostController
+  private var openTailnetsOnStart = false
   private lateinit var vpnPermissionLauncher: ActivityResultLauncher<Intent>
   private lateinit var appViewModel: AppViewModel
   private lateinit var viewModel: MainViewModel
@@ -185,6 +193,13 @@ class MainActivity : ComponentActivity() {
 
     // grab app to make sure it initializes
     App.get()
+    DebugSettings.load(this)
+    keepScreenOnWhileVisible()
+    if (BuildConfig.EXPERIMENTAL_MULTI_PROFILE) {
+      openTailnetsOnStart = intent.getBooleanExtra(AppRestarter.EXTRA_OPEN_TAILNETS, false)
+      // After a VPN mode restart, reconnect if the VPN was running before.
+      if (AppRestarter.consumeResumeVPN(this)) App.get().startVPN()
+    }
     appViewModel = (application as App).getAppScopedViewModel()
     viewModel =
         ViewModelProvider(this, MainViewModelFactory(appViewModel)).get(MainViewModel::class.java)
@@ -317,6 +332,10 @@ class MainActivity : ComponentActivity() {
       val introNotYetViewed = remember { isIntroScreenViewedSet() }
 
       LaunchedEffect(navController) {
+        if (openTailnetsOnStart) {
+          openTailnetsOnStart = false
+          navController.navigate(TailnetsRoute)
+        }
         val nav = DeepLinkNavigator(navController)
         deepLinkNavigator = nav
         pendingDeepLink?.let {
@@ -384,6 +403,7 @@ class MainActivity : ComponentActivity() {
                       onNavigateToManagedBy = { navController.navigate(ManagedByRoute) },
                       onNavigateToUserSwitcher = { navController.navigate(UserSwitcherRoute) },
                       onNavigateToPermissions = { navController.navigate(PermissionsRoute) },
+                      onNavigateToTailnets = { navController.navigate(TailnetsRoute) },
                       onBackToSettings = backTo<SettingsRoute>(),
                       onNavigateBackHome = backTo<MainRoute>(),
                   )
@@ -439,6 +459,13 @@ class MainActivity : ComponentActivity() {
                     dataSource = dataSource,
                     mainViewModel = viewModel,
                     appViewModel = appViewModel,
+                )
+              }
+              composable<TailnetsRoute> {
+                TailnetsView(
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateCustomControl = userSwitcherNav.onNavigateCustomControl,
+                    onNavigateToAuthKey = userSwitcherNav.onNavigateToAuthKey,
                 )
               }
               composable<ExitNodesRoute> {
@@ -515,13 +542,21 @@ class MainActivity : ComponentActivity() {
               composable<MDMSettingsRoute> { MDMSettingsDebugView(backTo<SettingsRoute>()) }
               composable<ManagedByRoute> { ManagedByView(backTo<SettingsRoute>()) }
               composable<UserSwitcherRoute> {
-                val dataSource = remember { UserSwitcherDataSourceImpl() }
-                val loginActions = remember { LoginActionsDataSourceImpl() }
-                UserSwitcherView(
-                    userSwitcherNav = userSwitcherNav,
-                    dataSource = dataSource,
-                    loginActions = loginActions,
-                )
+                if (BuildConfig.EXPERIMENTAL_MULTI_PROFILE) {
+                  TailnetsView(
+                      onNavigateBack = { navController.popBackStack() },
+                      onNavigateCustomControl = userSwitcherNav.onNavigateCustomControl,
+                      onNavigateToAuthKey = userSwitcherNav.onNavigateToAuthKey,
+                  )
+                } else {
+                  val dataSource = remember { UserSwitcherDataSourceImpl() }
+                  val loginActions = remember { LoginActionsDataSourceImpl() }
+                  UserSwitcherView(
+                      userSwitcherNav = userSwitcherNav,
+                      dataSource = dataSource,
+                      loginActions = loginActions,
+                  )
+                }
               }
               composable<PermissionsRoute> {
                 PermissionsView(
@@ -630,6 +665,13 @@ class MainActivity : ComponentActivity() {
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
+    if (
+        BuildConfig.EXPERIMENTAL_MULTI_PROFILE &&
+            intent.getBooleanExtra(AppRestarter.EXTRA_OPEN_TAILNETS, false) &&
+            this::navController.isInitialized
+    ) {
+      navController.navigate(TailnetsRoute) { launchSingleTop = true }
+    }
     if (intent.getBooleanExtra(START_AT_ROOT, false)) {
       if (this::navController.isInitialized) {
         val previousEntry = navController.previousBackStackEntry
@@ -701,6 +743,27 @@ class MainActivity : ComponentActivity() {
         startActivity(fallbackIntent)
       } catch (e: Exception) {
         TSLog.e(TAG, "Login: failed to open browser: $e")
+      }
+    }
+  }
+
+  // Debug-only: keeps the display on while this activity is visible, using the
+  // window flag described in the Android "Keep the screen on" guide. The flag is
+  // cleared when the setting is turned off or the activity stops, so it never
+  // holds a wake lock in the background. Release builds never enable it.
+  private fun keepScreenOnWhileVisible() {
+    if (!DebugSettings.supported) return
+    lifecycleScope.launch {
+      repeatOnLifecycle(Lifecycle.State.STARTED) {
+        try {
+          DebugSettings.keepScreenOn.collect { keep ->
+            if (keep) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+          }
+        } finally {
+          // Runs when the activity stops, as well as on destruction.
+          window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
       }
     }
   }

@@ -81,8 +81,8 @@ class UserSwitcherDataSourceImpl : UserSwitcherDataSource {
             }
           }
           .onFailure {
-            // Preserve the existing behavior: log this failure without invoking the callback.
             TSLog.e(tag, "Error setting wantRunning to false: ${it.message}")
+            completionHandler(Result.failure(it))
           }
     }
   }

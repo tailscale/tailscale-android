@@ -14,6 +14,7 @@ import com.tailscale.ipn.ui.model.IpnLocal
 import com.tailscale.ipn.ui.model.IpnState
 import com.tailscale.ipn.ui.model.StableNodeID
 import com.tailscale.ipn.ui.model.Tailcfg
+import com.tailscale.ipn.ui.model.Tailnets
 import com.tailscale.ipn.ui.util.InputStreamAdapter
 import com.tailscale.ipn.util.TSLog
 import java.nio.charset.Charset
@@ -78,6 +79,31 @@ class Client(
   fun start(options: Ipn.Options, responseHandler: (Result<Unit>) -> Unit) {
     val body = Json.encodeToString(options).toByteArray()
     return post(Endpoint.START, body, responseHandler = responseHandler)
+  }
+
+  // Experimental simultaneous tailnets; see docs/multi-tailnet-android.md.
+  fun tailnets(responseHandler: (Result<Tailnets.Status>) -> Unit) {
+    get("profile-network", timeoutMillis = 5000, responseHandler = responseHandler)
+  }
+
+  // Failed destinations are included only when asked for and recorded.
+  fun tailnetsExport(includeDestinations: Boolean, responseHandler: (Result<String>) -> Unit) {
+    get(
+        "profile-network?view=export&includeDestinations=$includeDestinations",
+        responseHandler = responseHandler,
+    )
+  }
+
+  fun tailnetsAction(
+      action: String,
+      params: Map<String, String> = emptyMap(),
+      responseHandler: (Result<String>) -> Unit,
+  ) {
+    val query =
+        (mapOf("action" to action) + params).entries.joinToString("&") { (k, v) ->
+          "$k=${java.net.URLEncoder.encode(v, "UTF-8")}"
+        }
+    post("profile-network?$query", responseHandler = responseHandler)
   }
 
   fun status(responseHandler: StatusResponseHandler) {
@@ -214,12 +240,14 @@ class Client(
   private inline fun <reified T> get(
       path: String,
       body: ByteArray? = null,
+      timeoutMillis: Long = 30000,
       noinline responseHandler: (Result<T>) -> Unit,
   ) {
     Request(
             scope = scope,
             appProvider = appProvider,
             method = "GET",
+            timeoutMillis = timeoutMillis,
             path = path,
             body = body,
             responseType = typeOf<T>(),
