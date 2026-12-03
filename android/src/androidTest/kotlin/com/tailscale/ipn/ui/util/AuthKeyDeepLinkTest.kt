@@ -10,7 +10,7 @@ import org.junit.Test
 
 class AuthKeyDeepLinkTest {
   private val endpoint = "tailscale://navigate/login/auth-key"
-  private val key = "tskey-auth-kExample1234CNTRL-fakeTestKeyWithMixedCase0123456789"
+  private val key = "tskey-auth-test"
 
   @Test
   fun acceptsSingleAuthKey() {
