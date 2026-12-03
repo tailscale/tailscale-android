@@ -70,7 +70,8 @@ def subs($c):
 def line($c): [ emoji($c) + " " + ($c.check | esc) + ": " + detail($c) ] + subs($c);
 
 def heading($mode):
-  if .event == "pull_request" then .pr_title | if length > 80 then .[:79] + "…" else . end
+  if (.title // "") != "" then .title
+  elif .event == "pull_request" then .pr_title | if length > 80 then .[:79] + "…" else . end
   elif .event == "schedule" then "Android Nightly " + (if $mode == "combined" then "Tests" else .self.check end)
   else "Android " + .self.check end;
 
