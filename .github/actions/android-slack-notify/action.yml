@@ -25,6 +25,10 @@ inputs:
     description: The test job's timeout-minutes, so a cancel at the limit reads as a timeout
     required: false
     default: "90"
+  title:
+    description: Message title to use instead of the usual one
+    required: false
+    default: ""
   github-token:
     description: Token for reading jobs, job logs and the other checks' reports
     required: false
@@ -132,6 +136,7 @@ runs:
       env:
         MODE: ${{ steps.self.outputs.mode }}
         REPORT: ${{ inputs.report }}
+        TITLE: ${{ inputs.title }}
         LOG_ANDROID_CI: ${{ steps.android-ci-log.outputs.artifact-url }}
         LOG_SMOKE_TEST: ${{ steps.smoke-test-log.outputs.artifact-url }}
         LOG_INTEGRATION_TEST: ${{ steps.integration-test-log.outputs.artifact-url }}
@@ -171,12 +176,12 @@ runs:
           --arg mode "$MODE" --arg event "$EVENT" --arg pr_action "$PR_ACTION" --arg ref "$REF_NAME" \
           --arg run_attempt "$RUN_ATTEMPT" --arg run_id "$RUN_ID" --arg repo_url "$REPO_URL" --arg pr_number "$PR_NUMBER" \
           --arg pr_title "$PR_TITLE" --arg pr_url "$PR_URL" --arg pr_branch "$PR_BRANCH" --arg sha "$HEAD_SHA" \
-          --arg tick "'" 'include "message";
+          --arg tick "'" --arg title "$TITLE" 'include "message";
           ($self[0] + {report: $report, log_url: $logs[$self[0].slug]}) as $me
           | {self: $me,
              others: ($others | with_entries(.value += {report: ($reports[.key] // {}), log_url: $logs[.key]})),
              event: $event, pr_action: $pr_action, ref: $ref, run_attempt: $run_attempt, run_id: $run_id, repo_url: $repo_url,
-             pr_number: $pr_number, pr_title: $pr_title, pr_url: $pr_url, pr_branch: $pr_branch, sha: $sha, tick: $tick}
+             pr_number: $pr_number, pr_title: $pr_title, pr_url: $pr_url, pr_branch: $pr_branch, sha: $sha, tick: $tick, title: $title}
           | message($mode)' > payload.json
 
     - name: Send to Slack
