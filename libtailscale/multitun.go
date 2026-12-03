@@ -19,6 +19,7 @@ const defaultMTU = 1280 // minimalMTU from wgengine/userspace.go
 // while wgengine.NewUserspaceEngine expects a single static [tun.Device].
 type multiTUN struct {
 	events chan tun.Event
+	done   chan struct{} // closed only by permanent Close, never replacement/Shutdown
 
 	// lifeMu serializes add, Shutdown, and Close so only one device
 	// transition runs at a time. Never acquired by I/O methods.
@@ -41,6 +42,7 @@ type tunDevice struct {
 func newTUNDevices() *multiTUN {
 	return &multiTUN{
 		events:  make(chan tun.Event),
+		done:    make(chan struct{}),
 		changed: make(chan struct{}),
 	}
 }
@@ -261,6 +263,7 @@ func (d *multiTUN) Close() error {
 		return d.closedErr
 	}
 	d.closed = true
+	close(d.done)
 	old := d.cur
 	d.cur = nil
 	d.notifyLocked()
@@ -269,6 +272,12 @@ func (d *multiTUN) Close() error {
 	d.closedErr = old.shutdown()
 	close(d.events)
 	return d.closedErr
+}
+
+// Done is closed when the multiTUN is permanently closed. Errors from a
+// replaced underlying device do not close it.
+func (d *multiTUN) Done() <-chan struct{} {
+	return d.done
 }
 
 func (d *multiTUN) BatchSize() int {

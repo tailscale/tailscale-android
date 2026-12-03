@@ -179,12 +179,20 @@ private fun SettingsScreen(
       }
   ) { innerPadding ->
     Column(modifier = Modifier.padding(innerPadding).verticalScroll(rememberScrollState())) {
-      if (state.isVPNPrepared) {
+      if (!BuildConfig.EXPERIMENTAL_MULTI_PROFILE && state.isVPNPrepared) {
         UserView(
             profile = state.user,
             isTv = isTv,
             actionState = UserActionState.NAV,
             onClick = nav.onNavigateToUserSwitcher,
+        )
+      }
+      if (BuildConfig.EXPERIMENTAL_MULTI_PROFILE) {
+        Lists.ItemDivider()
+        ListItemText(
+            titleRes = R.string.tailnets_title,
+            subtitle = stringResource(R.string.tailnets_settings_subtitle),
+            onClick = nav.onNavigateToTailnets,
         )
       }
 

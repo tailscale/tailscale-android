@@ -11,6 +11,7 @@ import android.util.Log
 import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.Mockito.mockStatic
@@ -96,6 +98,79 @@ class ShareFileHelperTest {
       logs.close()
       TSLog.libtailscaleWrapper = logWrapper
     }
+  }
+
+  private fun doc(name: String, dir: Boolean = false, children: List<DocumentFile> = emptyList()) =
+      mock<DocumentFile> {
+        val u = fakeUri("$pickedDir/document/$name")
+        on { this.name } doReturn name
+        on { isDirectory } doReturn dir
+        on { isFile } doReturn !dir
+        on { uri } doReturn u
+        on { exists() } doReturn true
+        on { canWrite() } doReturn true
+        on { listFiles() } doReturn children.toTypedArray()
+      }
+
+  // Taildrop resumes by hashing one exact partial file. A suffix match could
+  // return another sender's partial transfer.
+  @Test
+  fun readerUsesExactFileName() {
+    val dir =
+        doc("root", dir = true, listOf(doc("b.txt.peer2.partial"), doc("a.txt.peer1.partial")))
+    assertEquals(
+        "a.txt.peer1.partial",
+        ShareFileHelper.findExactFile(dir, "a.txt.peer1.partial")?.name,
+    )
+    assertNull(ShareFileHelper.findExactFile(dir, "c.txt.peer3.partial"))
+  }
+
+  // Profile directories are keyed by profile ID; the older layout that
+  // included the login name is reused for the same ID only.
+  @Test
+  fun profileDirectoryStableAndLegacyReuse() {
+    val current = doc("Tailscale ab12", dir = true)
+    val legacy = doc("Tailscale alice-example.com ab12", dir = true)
+    val other = doc("Tailscale bob-example.com b12", dir = true)
+    val spaced = doc("Tailscale x y ab12", dir = true)
+    val file = doc("Tailscale cd34")
+    assertEquals(current, ShareFileHelper.findProfileDir(listOf(legacy, current), "Tailscale ab12"))
+    assertEquals(legacy, ShareFileHelper.findProfileDir(listOf(other, legacy), "Tailscale ab12"))
+    assertNull(ShareFileHelper.findProfileDir(listOf(other, spaced), "Tailscale ab12"))
+    assertNull(ShareFileHelper.findProfileDir(listOf(file), "Tailscale cd34"))
+  }
+
+  // Rename and delete only act on files directly inside the scoped folder.
+  @Test
+  fun renameAndDeleteStayInScopedFolder() {
+    val own = doc("own.txt")
+    val nested = doc("Tailscale ab12", dir = true, listOf(doc("theirs.txt")))
+    val root = doc("root", dir = true, listOf(own, nested))
+    ShareFileHelper.requireChild(root, fakeUri("$pickedDir/document/own.txt"))
+    for (u in listOf("$pickedDir/document/theirs.txt", "$pickedDir/document/Tailscale ab12")) {
+      val e = runCatching { ShareFileHelper.requireChild(root, fakeUri(u)) }.exceptionOrNull()
+      assertTrue("accepted $u", e is IOException)
+    }
+  }
+
+  // Secondary accounts fail at once without a folder instead of waiting for
+  // the picker, which only the primary prompts for.
+  @Test(timeout = 5_000)
+  fun profileTransferFailsPromptlyWithoutFolder() {
+    setStatic(ShareFileHelper::class.java, "savedUri", null)
+    val helper = ShareFileHelper.forProfile("Tailscale ab12")
+    for (op in
+        listOf<() -> Unit>(
+            { helper.openFileWriter("a.partial", 0) },
+            { helper.getFileURI("a.partial") },
+            { helper.deleteFile("$pickedDir/document/a") },
+            { helper.renameFile("$pickedDir/document/a", "a") },
+            { helper.openFileReader("a.partial") },
+        )) {
+      val e = runCatching(op).exceptionOrNull()
+      assertTrue("got $e", e is IOException && e.message == "Taildrop folder unavailable")
+    }
+    assertEquals(false, ShareFileHelper.folderAvailable())
   }
 
   private fun fakeUri(s: String): Uri = mock {
