@@ -54,3 +54,5 @@ import kotlinx.serialization.Serializable
 @Serializable data object LoginWithAuthKeyRoute
 
 @Serializable data object LoginWithCustomControlRoute
+
+@Serializable data object TailnetsRoute
