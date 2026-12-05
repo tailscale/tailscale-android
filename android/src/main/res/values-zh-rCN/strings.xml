@@ -1,0 +1,413 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Simplified Chinese translation for the Tailscale Android client.
+    Terminology: Tailscale / tailnet / Taildrop / MagicDNS / Mullvad / Headscale
+    are kept in their original form, matching Tailscale's public Chinese docs.
+-->
+<resources>
+
+    <!-- 通用字符串 -->
+    <string name="log_in">登录</string>
+    <string name="log_out">退出登录</string>
+    <string name="none">无</string>
+    <string name="connect">连接</string>
+    <string name="disconnect">断开连接</string>
+    <string name="unknown_user">未知用户</string>
+    <string name="connected">已连接</string>
+    <string name="using_exit_node">正在使用出口节点（%s）</string>
+    <string name="not_connected">未连接</string>
+    <string name="selected">已选择</string>
+    <string name="offline">离线</string>
+    <string name="ok">确定</string>
+    <string name="_continue">继续</string>
+    <string name="warning">警告</string>
+    <string name="search">搜索</string>
+    <string name="search_ellipsis">搜索…</string>
+    <string name="dismiss">忽略</string>
+    <string name="no_results">无结果</string>
+    <string name="back">返回</string>
+    <string name="clear_search">清除搜索</string>
+    <string name="off">关</string>
+    <string name="on">开</string>
+    <string name="try_again">重试</string>
+    <string name="cancel">取消</string>
+
+    <!-- 关于界面 -->
+    <string name="version">版本</string>
+    <string name="about_view_header">关于 Tailscale</string>
+    <string name="about_view_title">Tailscale Android 版</string>
+    <string name="acknowledgements">致谢</string>
+    <string name="privacy_policy">隐私政策</string>
+    <string name="terms_of_service">服务条款</string>
+    <string name="about_view_footnotes">WireGuard 是 Jason A. Donenfeld 的注册商标。\n\n© Tailscale Inc. 保留所有权利。\nTailscale 是 Tailscale Inc. 的注册商标。</string>
+    <string name="managed_by">管理方</string>
+
+    <!-- 问题反馈界面 -->
+    <string name="bug_report_title">报告问题</string>
+    <string name="bug_report_instructions_prefix">如需报告问题，&#160;</string>
+    <string name="bug_report_instructions_linktext">请联系我们的支持团队&#160;</string>
+    <string name="bug_report_instructions_suffix">并附上下方的标识符。</string>
+    <string name="bug_report_id_desc">该 ID 可帮助我们在诊断日志中定位相关事件。此过程不会共享任何可识别你个人身份的信息。</string>
+
+    <!-- 设置界面 -->
+    <string name="settings_title">设置</string>
+    <string name="settings_admin_prefix">"管理 tailnet 设置，请前往"</string>
+    <string name="settings_admin_link">管理控制台</string>
+    <string name="about_tailscale">关于 Tailscale</string>
+    <string name="bug_report">问题反馈</string>
+    <string name="use_ts_dns">使用 Tailscale DNS</string>
+    <string name="internal_debug_options">内部调试选项</string>
+
+    <!-- 主界面 -->
+    <string name="exit_node">出口节点</string>
+    <string name="exit_node_offline">出口节点离线</string>
+    <string name="running_exit_node">正在此设备上运行</string>
+    <string name="exit_node_offline_mdm_orgname">%1$s 选择的出口节点当前离线，互联网流量已被阻断。请联系网络管理员寻求帮助。</string>
+    <string name="exit_node_offline_mdm">你的组织选择的出口节点当前离线，互联网流量已被阻断。请联系网络管理员寻求帮助。</string>
+    <string name="starting">正在启动…</string>
+    <string name="connect_to_tailnet_prefix">"重新连接，即可与 "</string>
+    <string name="connect_to_tailnet_suffix">" tailnet 中的其他设备通信。"</string>
+    <string name="welcome_to_tailscale">欢迎使用 Tailscale</string>
+    <string name="login_to_join_your_tailnet">登录以加入你的 tailnet 并连接你的设备。</string>
+    <string name="give_permissions">设置 VPN 连接后即可开始使用 Tailscale。</string>
+    <string name="keyExpiryExplainer">请重新验证身份，以保持与 Tailscale 的连接。</string>
+    <string name="deviceKeyNeverExpires">设备密钥不会过期</string>
+    <string name="deviceKeyExpires">设备密钥将于 %s 过期</string>
+    <string name="deviceKeyExpired">设备密钥已于 %s 过期</string>
+    <string name="key_expiry_notification_title">Tailscale 登录即将过期</string>
+    <string name="key_expiry_notification_body">请重新验证身份，以保持此设备与你的 tailnet 的连接。</string>
+    <string name="machine_auth_required">需要管理员批准</string>
+    <string name="machine_auth_explainer">此设备必须经管理员批准后才能连接到 tailnet。</string>
+    <string name="open_admin_console">打开管理控制台</string>
+    <string name="needs_machine_auth">需要授权</string>
+    <string name="disable">停用</string>
+    <string name="enable">启用</string>
+    <string name="stop">停止</string>
+
+    <!-- 设备详情 -->
+    <string name="os">操作系统</string>
+    <string name="key_expiry">密钥过期时间</string>
+    <string name="tailscale_addresses">Tailscale 地址</string>
+
+    <!-- MDM 设置 -->
+    <string name="current_mdm_settings">当前 MDM 设置</string>
+    <string name="mdm_settings">MDM 设置</string>
+    <string name="mdm_debug_policies_active">这些值来自内置于此构建中的调试策略文件，而非 MDM 提供商。</string>
+    <string name="managed_by_orgName">由 %1$s 管理</string>
+    <string name="managed_by_explainer">你的组织正在管理此设备上的 Tailscale，某些功能可能已由系统管理员自定义或隐藏。</string>
+    <string name="managed_by_explainer_orgName">%1$s 正在管理此设备上的 Tailscale，某些功能可能已由系统管理员自定义或隐藏。</string>
+    <string name="open_support">打开支持页面</string>
+
+    <!-- 状态字符串 -->
+    <string name="please_login">需要登录</string>
+    <string name="stopped">未连接</string>
+    <string name="connect_to_vpn">连接到 VPN</string>
+
+    <!-- 时间转换模板 -->
+    <string name="under_a_minute">不到一分钟</string>
+    <string name="in_x_minutes">%d 分钟后</string>
+    <string name="in_x_hours">%d 小时后</string>
+    <string name="in_x_days">%d 天后</string>
+    <string name="in_x_months">%d 个月后</string>
+    <string name="in_x_years">%.1f 年后</string>
+
+    <string name="ago_x_minutes">%d 分钟前</string>
+    <string name="ago_x_hours">%d 小时前</string>
+    <string name="ago_x_days">%d 天前</string>
+    <string name="ago_x_months">%d 个月前</string>
+    <string name="ago_x_years">%.1f 年前</string>
+
+    <!-- 用户切换 -->
+    <string name="logout_failed">目前无法退出登录，请重试。</string>
+    <string name="error">错误</string>
+    <string name="accounts">账户</string>
+    <string name="add_account">添加其他账户</string>
+    <string name="add_account_short">添加账户</string>
+    <string name="reauthenticate">重新验证身份</string>
+    <string name="switch_user_failed">无法切换用户，请重试。</string>
+    <string name="add_profile_failed">无法添加新的配置文件，请重试。</string>
+    <string name="invalidCustomUrl">请输入格式为 https://server.com 的有效 URL</string>
+    <string name="invalidCustomURLTitle">URL 无效</string>
+    <string name="custom_control_menu">使用其他服务器</string>
+    <string name="custom_control_menu_desc">输入其他 Tailscale 服务器或自建的 Headscale 服务器的 URL。</string>
+    <string name="auth_key_menu">使用认证密钥</string>
+    <string name="auth_key_title">使用认证密钥添加账户</string>
+    <string name="auth_key_explanation">请输入由 Tailscale 管理控制台生成的有效认证密钥</string>
+    <string name="auth_key_placeholder">例如：tskey-auth-mYta1ln3tCNTRL-s3cr3tauthk3yFr0madM1n</string>
+    <string name="invalidAuthKey">提供的认证密钥格式不正确。</string>
+    <string name="invalidAuthKeyTitle">密钥无效</string>
+    <string name="custom_control_url_title">自定义控制服务器 URL</string>
+    <string name="auth_key_input_title">认证密钥</string>
+    <string name="delete_tailnet">删除 tailnet</string>
+    <string name="contact_support">联系支持</string>
+    <string name="request_deletion_nonowner">与数据移除或删除相关的所有请求均由我们的支持团队处理。如需提交请求，请点按下方的“联系支持”按钮，浏览器会打开我们的联系表单。填写表单后，客户支持工程师将直接与你联系并提供协助。</string>
+    <string name="request_deletion_owner_part1">作为此 tailnet 的所有者，如需将自己从 tailnet 中移除，你可以重新分配所有权并联系我们的支持团队，也可以通过管理控制台删除整个 tailnet。如需执行后者，请前往</string>
+    <string name="request_deletion_owner_part2a">并查找“Delete tailnet”（删除 tailnet）。</string>
+
+    <string name="request_deletion_owner_part2b">与数据移除或删除相关的所有请求均由我们的支持团队处理。如需提交请求，请点按下方的“联系支持”按钮，浏览器会打开我们的联系表单。填写表单后，客户支持工程师将直接与你联系并提供协助。</string>
+
+    <!-- 出口节点选择器 -->
+    <string name="choose_exit_node">选择出口节点</string>
+    <string name="choose_mullvad_exit_node">Mullvad 出口节点</string>
+    <string name="best_available">自动选择最佳</string>
+    <string name="run_as_exit_node">作为出口节点运行</string>
+    <string name="run_this_device_as_an_exit_node">将此设备作为出口节点运行？</string>
+    <string name="run_exit_node_explainer">你 tailnet 中的其他设备将可以通过此 Android 设备路由其互联网流量。请务必在管理控制台中批准此出口节点，其他设备才能看到它。</string>
+    <string name="run_exit_node_caution">作为出口节点运行会严重影响电池续航。在使用按流量计费的数据套餐时，还可能产生高额的蜂窝数据费用。不再需要时请务必关闭此功能。</string>
+    <string name="stop_running_as_exit_node">停止作为出口节点运行</string>
+    <string name="start_running_as_exit_node">作为出口节点运行</string>
+    <string name="running_as_exit_node">现已作为出口节点运行</string>
+    <string name="run_exit_node_explainer_running">你 tailnet 中的其他设备现在可以通过此 Android 设备路由其互联网流量。请务必在管理控制台中批准此出口节点，其他设备才能看到它。</string>
+    <string name="enabled">已启用</string>
+    <string name="disabled">已停用</string>
+    <string name="exit_node_mdm_orgname">%1$s 要求你使用出口节点。</string>
+    <string name="exit_node_mdm">你的组织要求你使用出口节点。</string>
+
+    <!-- Tailnet 锁界面 -->
+    <string name="tailnet_lock">Tailnet 锁</string>
+    <string name="tailnet_lock_explainer">"Tailnet 锁让网络中的设备在信任协调服务器分发的公钥之前先对其加以验证，验证通过后才用于建立连接。"</string>
+    <string name="tailnet_lock_enabled">Tailnet 锁当前已启用。</string>
+    <string name="tailnet_lock_disabled">Tailnet 锁当前未启用。</string>
+    <string name="this_node_has_been_signed">此节点已由另一台设备签名。</string>
+    <string name="this_node_has_not_been_signed">此节点尚未由其他设备签名。</string>
+    <string name="this_node_is_trusted">此节点受信任，可以更改 Tailnet 锁配置。</string>
+    <string name="this_node_is_not_trusted">此节点不受信任，无法更改 Tailnet 锁配置。</string>
+    <string name="copy_to_clipboard">复制到剪贴板</string>
+    <string name="copy">复制</string>
+    <string name="copied">已复制</string>
+    <string name="node_key">节点密钥</string>
+    <string name="tailnet_lock_key">Tailnet 锁密钥</string>
+    <string name="node_key_explainer">用于从 tailnet 中的另一台签名设备为此节点签名。</string>
+    <string name="tailnet_lock_key_explainer">用于授权更改 Tailnet 锁配置。</string>
+
+    <!-- 问题反馈界面 -->
+    <string name="bug_report_id">问题反馈 ID</string>
+    <string name="learn_more">了解更多</string>
+
+    <!-- DNS 设置 -->
+    <string name="dns_settings">DNS 设置</string>
+    <string name="using_tailscale_dns">正在使用 Tailscale DNS</string>
+    <string name="this_device_is_using_tailscale_to_resolve_dns_names">此设备正在使用 Tailscale 解析 DNS 名称。</string>
+    <string name="resolvers">解析器</string>
+    <string name="search_domains">搜索域</string>
+    <string name="not_running">未运行</string>
+    <string name="tailscale_is_not_running_this_device_is_using_the_system_dns_resolver">Tailscale 未运行，此设备正在使用系统的 DNS 解析器。</string>
+    <string name="this_device_is_using_the_system_dns_resolver">此设备正在使用系统 DNS 解析器。</string>
+    <string name="not_using_tailscale_dns">未使用 Tailscale DNS</string>
+    <string name="allow_lan_access">允许访问局域网</string>
+    <string name="countries">个国家/地区</string>
+    <string name="cities_available">个可用城市</string>
+
+    <!-- MDM 设置清单（app_restrictions.xml） -->
+    <string name="prevents_the_user_from_disconnecting_tailscale">阻止用户断开 Tailscale。</string>
+    <string name="force_enabled_connection_toggle">强制启用连接开关</string>
+    <string name="exit_node_id">出口节点 ID</string>
+    <string name="forces_the_tailscale_client_to_always_use_the_exit_node_with_the_given_id">强制 Tailscale 客户端始终使用具有指定 ID 的出口节点。</string>
+    <string name="managed_by_organization_name">管理方 - 组织名称</string>
+    <string name="managed_by_caption">管理方 - 说明文字</string>
+    <string name="managed_by_url">管理方 - URL</string>
+    <string name="shows_a_button_to_open_support_resources_next_to_the_organization_name">在组织名称旁显示一个用于打开支持资源的按钮。</string>
+    <string name="shows_the_given_caption_next_to_the_organization_name_in_the_client">在客户端中于组织名称旁显示指定的说明文字。</string>
+    <string name="shows_the_given_organization_name_in_the_client">在客户端中显示指定的组织名称。</string>
+    <string name="the_tailnet_policy_allows_the_organization_to_specify_a_tailnet">tailnet 策略允许组织指定一个 tailnet，登录页面将使用其身份提供商。如果策略值以 required: 为前缀，Tailscale 将强制使用该身份提供商，并且不允许通过其他方式登录。</string>
+    <string name="required_suggested_tailnet">必需/建议的 Tailnet</string>
+    <string name="custom_control_server_url">自定义控制服务器 URL</string>
+    <string name="use_this_field_to_specify_a_custom_coordination_server_url_such_as_a_headscale_instance">使用此字段指定自定义协调服务器 URL，例如 Headscale 实例。</string>
+    <string name="hidden_network_devices">隐藏的网络设备</string>
+    <string name="hides_the_specified_categories_of_network_devices_from_the_devices_list_in_the_client">在客户端的设备列表中隐藏指定类别的网络设备。</string>
+    <string name="allow_lan_access_when_using_an_exit_node">使用出口节点时允许访问局域网</string>
+    <string name="enable_posture_checking">启用设备状态检查</string>
+    <string name="device_serial_number">运行 Tailscale 的设备的序列号</string>
+    <string name="device_serial_number_descr">允许管理员通过 MDM 将设备序列号传递给 Tailscale 客户端。</string>
+    <string name="use_tailscale_dns_settings">使用 Tailscale DNS 设置</string>
+    <string name="use_tailscale_subnets">使用 Tailscale 子网</string>
+    <string name="allow_incoming_connections">允许传入连接</string>
+    <string name="exit_node_picker_visibility">出口节点选择器可见性</string>
+    <string name="shows_or_hides_the_exit_node_picker_in_the_main_view_of_the_app">在应用主界面中显示或隐藏出口节点选择器。</string>
+    <string name="shows_or_hides_the_tailnet_lock_configuration_ui">显示或隐藏 Tailnet 锁配置界面。</string>
+    <string name="manage_tailnet_lock_visibility">Tailnet 锁可见性管理</string>
+    <string name="shows_or_hides_the_ui_to_run_the_android_device_as_an_exit_node">显示或隐藏将 Android 设备作为出口节点运行的界面。</string>
+    <string name="run_as_exit_node_visibility">“作为出口节点运行”可见性</string>
+    <string name="defines_an_auth_key_that_will_be_used_for_login">定义用于登录的认证密钥。</string>
+    <string name="auth_key">认证密钥</string>
+    <string name="skips_the_intro_page_shown_to_users_that_open_the_app_for_the_first_time">跳过首次打开应用的用户所看到的介绍页面</string>
+    <string name="onboarding_flow">跳过引导流程</string>
+
+    <!-- 权限管理 -->
+    <string name="permissions">权限</string>
+    <string name="permission_write_external_storage">存储</string>
+    <string name="permission_write_external_storage_needed">我们需要存储权限来接收通过 Taildrop 发送的文件。</string>
+    <string name="permission_post_notifications">通知</string>
+    <string name="permission_post_notifications_needed">我们通过通知帮助你排查连接问题，或在需要重新验证身份之前提醒你。常驻状态通知默认关闭，可在系统设置中启用。</string>
+    <string name="open_notification_settings">前往通知设置</string>
+    <string name="notification_settings_explanation">常驻状态通知默认关闭，可在系统设置中启用。</string>
+    <string name="taildrop_dir">Taildrop 目录</string>
+    <string name="taildrop_dir_access">Taildrop 目录访问权限</string>
+    <string name="permission_taildrop_dir">授予 Tailscale 访问某个文件夹的权限，以便下载通过 Taildrop 发送给你的文件。</string>
+    <string name="dir_access">目录访问权限</string>
+    <string name="pick_dir">选择其他目录</string>
+
+    <!-- 分享界面 -->
+    <string name="share">通过 Taildrop 发送</string>
+    <string name="share_device_not_connected">无法与此设备共享文件，该设备当前未连接到 tailnet。</string>
+    <string name="no_files_to_share">没有可共享的文件</string>
+    <string name="file_count">%1$s 个文件</string>
+    <string name="connect_to_your_tailnet_to_share_files">连接到你的 tailnet 即可共享文件。</string>
+    <string name="my_devices">我的设备</string>
+    <string name="taildrop_recently_used">最近使用</string>
+    <string name="taildrop_all_devices">所有设备</string>
+    <string name="no_devices_to_share_with">你的 tailnet 中没有可共享的设备</string>
+    <string name="taildrop_share_failed">Taildrop 失败，部分文件未能共享，请重试。</string>
+    <string name="taildrop_sending">正在发送</string>
+    <string name="taildrop_share_failed_short">失败</string>
+
+    <!-- 错误对话框标题 -->
+    <string name="logout_failed_title">退出登录失败</string>
+    <string name="switch_user_failed_title">无法切换用户</string>
+    <string name="add_profile_failed_title">无法添加配置文件</string>
+    <string name="share_device_not_connected_title">未连接</string>
+    <string name="taildrop_share_failed_title">Taildrop 失败</string>
+
+    <!-- 引导界面 -->
+    <string name="getStarted">开始使用</string>
+    <string name="welcome1">Tailscale 是一款网格 VPN，可安全地连接你的设备。</string>
+    <string name="welcome2">所有连接都是设备到设备的，因此我们看不到你的数据。我们会收集并使用你的电子邮件地址和姓名，以及设备名称、操作系统版本和 IP 地址，以帮助你连接设备并管理设置。我们还会记录你连接到网络的时间。</string>
+    <string name="scan_to_connect_to_your_tailnet">扫描此二维码即可登录你的 tailnet</string>
+    <string name="enter_code_to_connect_to_tailnet">或在管理控制台的“设备 > 添加设备”部分输入此代码：</string>
+
+    <!-- 意图处理 -->
+    <string name="vpn_is_not_ready_to_start">VPN 尚未准备好启动</string>
+    <string name="tailscale_is_not_setup">Tailscale 尚未设置</string>
+    <string name="no_peers_found">未找到对等节点</string>
+    <string name="no_peers_with_name_found">未找到名为 %1$s 的对等节点</string>
+    <string name="multiple_peers_with_name_found">找到多个名为 %1$s 的对等节点</string>
+    <string name="peer_with_name_is_not_an_exit_node">名为 %1$s 的对等节点不是出口节点</string>
+    <string name="use_exit_node_intent_failed">使用出口节点意图失败</string>
+    <string name="use_exit_node_intent_timed_out">切换出口节点超时</string>
+    <string name="use_exit_node_intent_not_applied">出口节点切换未生效</string>
+    <string name="use_exit_node_intent_unknown_error">切换出口节点失败</string>
+
+    <!-- IPNReceiver -->
+    <string name="title_connection_failed">Tailscale 连接失败</string>
+    <string name="body_open_tailscale">点按此处打开 Tailscale。</string>
+
+    <!-- 通知渠道 -->
+    <string name="taildrop_file_transfers">Taildrop 文件传输</string>
+    <string name="vpn_status">VPN 状态</string>
+    <string name="vpn_start">VPN 启动</string>
+    <string name="notifications_delivered_when_user_interaction_is_required_to_establish_the_vpn_tunnel">需要用户交互才能建立 VPN 隧道时发送的通知。</string>
+    <string name="optional_notifications_which_display_the_status_of_the_vpn_tunnel">用于显示 VPN 隧道状态的可选通知。</string>
+    <string name="notifications_delivered_when_a_file_is_received_using_taildrop">通过 Taildrop 接收文件时发送的通知。</string>
+    <string name="health_channel_name">错误和警告</string>
+    <string name="health_channel_description">此通知类别用于传递重要的状态通知，应保持启用。例如，它会通知你影响互联网连接的错误或警告。</string>
+    <string name="key_expiry_channel_name">密钥过期</string>
+    <string name="key_expiry_channel_description">Tailscale 设备密钥即将过期时发送通知。</string>
+    <string name="copy_ip_address">复制 IP 地址</string>
+    <string name="ping">Ping</string>
+    <string name="relayed_connection">中继连接（%1$s）</string>
+    <string name="direct_connection">直连</string>
+    <string name="peer_relayed_connection">对等中继连接</string>
+    <string name="pinging_node_name">正在 Ping %1$s</string>
+    <string name="pingFailed">Ping 失败</string>
+    <string name="an_unknown_error_occurred_please_try_again">发生未知错误，请重试。</string>
+    <string name="request_timed_out_make_sure_that_is_online">请求超时，请确认“%1$s”是否在线。</string>
+    <string name="split_tunneling">应用分流</string>
+    <string name="your_current_selection_will_be_cleared">你当前的选择将被清除。</string>
+    <string name="filter_apps_allowed_to_access_tailscale">筛选允许访问 Tailscale 的应用。</string>
+    <string name="selected_apps_will_access_the_internet_directly_without_using_tailscale">你选择的应用将直接访问互联网，不经过 Tailscale。</string>
+    <string name="selected_apps_will_access_tailscale">仅允许你选择的应用访问 Tailscale。</string>
+    <string name="count_excluded_apps">已排除的应用（%1$s）</string>
+    <string name="count_included_apps">已包含的应用（%1$s）</string>
+    <string name="certain_apps_are_not_routed_via_tailscale">此设备上有部分应用未通过 Tailscale 路由。此设置由你的组织管理，你无法更改。如需了解更多信息，请联系网络管理员。</string>
+    <string name="only_specific_apps_are_routed_via_tailscale">此设备上仅有特定应用通过 Tailscale 路由。此设置由你的组织管理，你无法更改。如需了解更多信息，请联系网络管理员。</string>
+    <string name="switch_to_select_to_include">切换为“包含”</string>
+    <string name="switch_to_select_to_exclude">切换为“排除”</string>
+    <string name="switch_warning_dialog_title">已选择的应用将被重置</string>
+    <string name="switch_warning_dialog_description">切换筛选方式将重置你之前选择的所有应用。请确认这是你想要的。</string>
+    <string name="specifies_a_list_of_apps_that_will_be_excluded_from_tailscale_routes_and_dns_even_when_tailscale_is_running_all_other_apps_will_use_tailscale">指定即使 Tailscale 正在运行也会从 Tailscale 路由和 DNS 中排除的应用列表。其他所有应用都会使用 Tailscale。</string>
+    <string name="specifies_a_list_of_apps_that_will_always_use_tailscale_routes_and_dns_when_tailscale_is_running_all_other_apps_won_t_use_tailscale_if_this_value_is_non_empty">指定 Tailscale 运行时会始终使用 Tailscale 路由和 DNS 的应用列表。如果此值非空，其他应用将不使用 Tailscale。</string>
+    <string name="included_packages">包含的软件包</string>
+    <string name="excluded_packages">排除的软件包</string>
+
+    <!-- Mullvad 说明 -->
+    <string name="enable_in_the_admin_console">在管理控制台中启用</string>
+    <string name="mullvad_info_explainer">在管理控制台中启用 Mullvad VPN 后，你即可将 Mullvad 的全球服务器网络用作出口节点，以此加密并路由你的流量。</string>
+    <string name="mullvad_info_title">尚未配置 Mullvad VPN</string>
+    <string name="the_mullvad_vpn_logo">Mullvad VPN 徽标</string>
+    <string name="health_warnings">运行状况警告</string>
+    <string name="no_issues_found">未发现问题</string>
+    <string name="tailscale_is_operating_normally">Tailscale 运行正常。</string>
+
+    <!-- 多 VPN 对话框 -->
+    <string name="vpn_permission_denied">VPN 权限被拒绝</string>
+    <string name="multiple_vpn_explainer">同一时间只能有一个 VPN 处于活动状态，目前似乎已有一个在其他 VPN 正在运行。请先停用其他 VPN，再启动 Tailscale。</string>
+    <string name="go_to_settings">前往设置</string>
+    <string name="subnet_routes">子网路由</string>
+    <string name="run_as_subnet_router_header">向未运行 Tailscale 的机器通告路由，使其在你的 tailnet 中可用。路由必须在管理控制台中获得批准。</string>
+    <string name="open_kb_article">打开知识库文章</string>
+    <string name="delete_route">删除路由</string>
+    <string name="edit_route">编辑路由</string>
+    <string name="enter_valid_route">请输入 CIDR 格式的 IPv4 或 IPv6 路由。</string>
+    <string name="advertised_routes">已通告的路由</string>
+    <string name="no_advertised_routes">没有已通告的路由</string>
+    <string name="add_new_route">添加路由</string>
+    <string name="invalid_route">路由无效</string>
+    <string name="valid_route">路由有效</string>
+    <string name="route_help_text">例如 192.168.1.0/24</string>
+    <string name="run_as_subnet_router">作为子网路由器运行</string>
+    <string name="use_tailscale_subnets_subtitle">按你网络的规则路由流量。某些网络需要此项才能访问不以 100.x.y.z 开头的 IP 地址。</string>
+    <string name="subnet_routing">子网路由</string>
+    <string name="client_remote_logging_enabled">客户端远程日志</string>
+    <string name="client_remote_logging_enabled_subtitle">是否上传调试日志和主动开启的流量日志。</string>
+    <string name="client_remote_logging_enabled_subtitle_mdm">受远程管理的设备始终启用客户端日志。</string>
+    <string name="client_remote_logging_disable_confirm_title">停用客户端远程日志？</string>
+    <string name="client_remote_logging_disable_confirm_message">停用客户端远程日志会破坏已启用且被你的 tailnet 管理员要求的“网络流量日志”，也会让 Tailscale 支持团队无法帮助排查此设备的问题。</string>
+    <string name="client_remote_logging_disable_confirm_button">是，停用</string>
+    <string name="specifies_a_device_name_to_be_used_instead_of_the_automatic_default">指定要使用的设备名称，以替代自动生成的默认名称。</string>
+    <string name="hostname">主机名</string>
+    <string name="failed_to_save">保存失败</string>
+
+    <!-- 备用 VPN 对话框 -->
+    <string name="vpn_permission_needed">需要 VPN 权限</string>
+    <string name="vpn_explainer">Tailscale 需要 VPN 访问权限，但你的设备可能不显示 VPN 设置。如果你正在使用其他 VPN 应用或存在工作策略，请先停用它们，然后重试。</string>
+
+    <!-- Taildrop 目录选择提示 -->
+    <string name="taildrop_directory_picker_title">Taildrop 目录</string>
+    <string name="taildrop_directory_picker_body">你尚未选择用于接收 Taildrop 传输的目录。请选择或创建一个目标目录。</string>
+    <string name="taildrop_directory_picker_info">什么是 Taildrop？</string>
+    <string name="taildrop_directory_picker_button">打开目录选择器</string>
+
+    <!-- Taildrop 接收通知与应用内提示 -->
+    <string name="taildrop_link_received">收到了 Taildrop 链接</string>
+    <string name="taildrop_text_received">收到了 Taildrop 文本</string>
+    <string name="taildrop_file_received">收到了 Taildrop 文件</string>
+    <string name="taildrop_tap_to_open">点按打开</string>
+    <string name="taildrop_tap_to_copy">点按复制</string>
+    <string name="taildrop_saved_in_directory">已保存到 Taildrop 目录</string>
+    <string name="taildrop_received_sheet_title">通过 Taildrop 接收</string>
+    <string name="taildrop_pending_count">收到 %1$d 个 Taildrop 项目</string>
+    <string name="taildrop_copied_to_clipboard">已复制到剪贴板</string>
+    <string name="taildrop_done">完成</string>
+    <string name="taildrop_dismiss">忽略</string>
+    <string name="taildrop_open_folder">打开 Taildrop 文件夹</string>
+
+    <!-- 硬件认证 MDM 设置 -->
+    <string name="enable_hardware_attestation">启用硬件认证</string>
+    <string name="use_hardware_backed_keys_to_bind_node_identity_to_the_device">使用硬件支持的密钥将节点身份绑定到设备</string>
+
+    <!-- 置顶设备 -->
+    <string name="pinned_devices">已置顶的设备</string>
+
+    <!-- 设备下拉菜单 -->
+    <string name="pin_device">置顶设备</string>
+    <string name="unpin_device">取消置顶</string>
+    <string name="copy_magic_dns_address">复制 MagicDNS 主机名</string>
+    <string name="copy_ipv4_address">复制 IPv4</string>
+    <string name="copy_ipv6_address">复制 IPv6</string>
+    <!-- 应用快捷方式（长按启动器图标、Tasker、三星模式与日常程序） -->
+    <string name="shortcut_connect_short">连接</string>
+    <string name="shortcut_connect_long">连接到 Tailscale</string>
+    <string name="shortcut_disconnect_short">断开</string>
+    <string name="shortcut_disconnect_long">断开与 Tailscale 的连接</string>
+
+</resources>
