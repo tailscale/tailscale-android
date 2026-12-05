@@ -11,17 +11,18 @@ import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.widget.RemoteViews
+import com.tailscale.ipn.mdm.MDMSettings
 import com.tailscale.ipn.ui.model.Ipn
 import com.tailscale.ipn.ui.notifier.Notifier
 
-// Taps follow the same rules as QuickToggleService so the widget and tile behave alike.
+// Home screen widget: a tap toggles the VPN when it can and opens the app when it can't.
 class VPNToggleWidgetProvider : AppWidgetProvider() {
   companion object {
     private const val ACTION_TOGGLE = "com.tailscale.ipn.WIDGET_VPN_TOGGLE"
 
     @JvmStatic
     fun updateAll(context: Context) {
-      val manager = AppWidgetManager.getInstance(context)
+      val manager = AppWidgetManager.getInstance(context) ?: return
       val ids = manager.getAppWidgetIds(ComponentName(context, VPNToggleWidgetProvider::class.java))
       if (ids.isEmpty()) return
       manager.updateAppWidget(ids, buildViews(context))
@@ -43,7 +44,8 @@ class VPNToggleWidgetProvider : AppWidgetProvider() {
     }
 
     // Decided at draw time because a broadcast receiver can't reliably start an activity, so
-    // cases that need the app (logged out, VPN permission missing) must launch it directly.
+    // taps that can't toggle (logged out, VPN permission missing, disconnect blocked by MDM)
+    // must launch it directly.
     private fun clickIntent(context: Context): PendingIntent {
       if (!canToggle(context)) {
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
@@ -67,7 +69,9 @@ class VPNToggleWidgetProvider : AppWidgetProvider() {
         Notifier.state.value.let { it == Ipn.State.Starting || it == Ipn.State.Running }
 
     private fun canToggle(context: Context): Boolean =
-        UninitializedApp.get().isAbleToStartVPN() && VpnService.prepare(context) == null
+        UninitializedApp.get().isAbleToStartVPN() &&
+            VpnService.prepare(context) == null &&
+            !(isVPNRunning() && MDMSettings.forceEnabled.flow.value.value)
   }
 
   override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {

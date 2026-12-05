@@ -35,8 +35,11 @@
 
         <TextView
             android:id="@+id/widget_status"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:autoSizeMaxTextSize="12sp"
+            android:autoSizeMinTextSize="10sp"
+            android:autoSizeTextType="uniform"
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/not_connected"
