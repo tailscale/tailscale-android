@@ -1,7 +1,7 @@
 def checks: [
   {check: "Android CI", path: ".github/workflows/android.yml", job: "build", slug: "android-ci"},
-  {check: "Smoke Test", path: ".github/workflows/smoke-test.yml", job: "smoke-test", slug: "smoke-test", nightly: "posts"},
-  {check: "Integration Test", path: ".github/workflows/integration-test.yml", job: "integration-test", slug: "integration-test", nightly: "joins"}
+  {check: "Smoke Test", path: ".github/workflows/android-emulator.yml", job: "smoke-test", slug: "smoke-test", nightly: "posts"},
+  {check: "Integration Test", path: ".github/workflows/android-emulator.yml", job: "integration-test", slug: "integration-test", nightly: "joins"}
 ];
 
 def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");

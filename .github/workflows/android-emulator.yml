@@ -1,0 +1,495 @@
+name: Android Emulator
+
+# The smoke test and the integration test share one workflow so that both can
+# use one build job's outputs: the APK, the test Docker image, and the Go
+# caches for that image. The test jobs then spend their time testing.
+
+concurrency:
+  # A label added to a PR gets its own group, so it doesn't cancel the PR's
+  # in-progress run.
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}${{ github.event.action == 'labeled' && '-labeled' || '' }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+    inputs:
+      rc_version:
+        description: Release candidate to smoke test instead of a debug build, like 1.108.2
+        type: string
+        required: false
+  schedule:
+    # Three runs a night, at 07:13, 07:33 and 07:53 UTC, to catch flaky tests.
+    - cron: "13,33,53 7 * * *"
+  push:
+    branches:
+      - main
+      - "release-branch/*"
+    # On main, a push only refreshes the caches that PRs read, so it only
+    # needs to run when their keys might change. On a release branch, a push
+    # can only be a new release candidate if it changes go.mod.
+    paths:
+      - go.mod
+      - go.sum
+      - go.toolchain.rev
+      - Makefile
+      - docker/Dockerfile.android-integration
+  pull_request:
+    types: [opened, labeled, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  plan:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-latest
+    outputs:
+      smoke: ${{ steps.check.outputs.smoke }}
+      integration: ${{ steps.check.outputs.integration }}
+      fill-caches: ${{ steps.check.outputs.fill-caches }}
+    steps:
+      - name: Decide which tests run
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_ACTION: ${{ github.event.action }}
+          RC_VERSION: ${{ inputs.rc_version }}
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'run-integration-test') }}
+        run: |
+          # A push to main only refreshes the caches, since caches made by a
+          # PR's runs can't be read by other PRs.
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+            echo "smoke=false" >> "$GITHUB_OUTPUT"
+            echo "integration=false" >> "$GITHUB_OUTPUT"
+            echo "fill-caches=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # A PR's label event only exists to start the integration test.
+          if [[ "$PR_ACTION" == labeled ]]; then
+            echo "smoke=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "smoke=true" >> "$GITHUB_OUTPUT"
+          fi
+
+          # The integration test needs a debug build, so it never tests a
+          # release candidate.
+          if [[ "$GITHUB_EVENT_NAME" == push || -n "$RC_VERSION" ]]; then
+            echo "integration=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_EVENT_NAME" == schedule || "$HAS_LABEL" == true ]]; then
+            echo "integration=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.request
+
+          paths = {
+              "android/build.gradle.kts",
+              "android/gradle/libs.versions.toml",
+              "android/gradle.properties",
+              "android/gradlew",
+              "android/settings.gradle.kts",
+              "android/src/main/AndroidManifest.xml",
+              "android/src/main/java/com/tailscale/ipn/App.kt",
+              "android/src/main/java/com/tailscale/ipn/DnsConfig.java",
+              "android/src/main/java/com/tailscale/ipn/IntegrationLoginWorker.kt",
+              "android/src/main/java/com/tailscale/ipn/IPNReceiver.java",
+              "android/src/main/java/com/tailscale/ipn/IPNService.kt",
+              "android/src/main/java/com/tailscale/ipn/NetworkChangeCallback.kt",
+              "android/src/main/java/com/tailscale/ipn/VPNServiceBuilder.kt",
+              "android/src/main/java/com/tailscale/ipn/WorkerForegroundInfo.kt",
+              "android/src/main/java/com/tailscale/ipn/ui/localapi/Client.kt",
+              "android/src/main/java/com/tailscale/ipn/ui/model/Ipn.kt",
+              "scripts/run-android-integration-test-docker.sh",
+              "docker/Dockerfile.android-integration",
+              "go.sum",
+              "go.mod",
+              "Makefile",
+              ".github/workflows/android-emulator.yml",
+              ".github/actions/android-emulator-setup/action.yml",
+          }
+
+          def should_run_for(name):
+              return (
+                  name in paths
+                  or name.startswith("android/gradle/")
+                  or name.startswith("integration/androidvmtest/")
+                  or (name.startswith("libtailscale/") and name.count("/") == 1
+                      and name.endswith(".go") and not name.endswith("_test.go"))
+              )
+
+          url = f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}/pulls/{os.environ['PR_NUMBER']}/files"
+          run = False
+          page = 1
+          while True:
+              request = urllib.request.Request(
+                  f"{url}?per_page=100&page={page}",
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                  },
+              )
+              with urllib.request.urlopen(request) as response:
+                  files = json.load(response)
+              for file in files:
+                  for name in (file["filename"], file.get("previous_filename", "")):
+                      if should_run_for(name):
+                          print(f"Integration test trigger: {name}")
+                          run = True
+              if len(files) < 100:
+                  break
+              page += 1
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"integration={str(run).lower()}\n")
+          PY
+
+  # build gets everything the test jobs need: the APK (a debug build, or a
+  # signed release candidate) as an artifact, and the test image and its Go
+  # caches in the Actions cache. The cached parts are only rebuilt when their
+  # inputs change.
+  build:
+    needs: plan
+    if: needs.plan.outputs.smoke == 'true' || needs.plan.outputs.integration == 'true' || needs.plan.outputs.fill-caches == 'true'
+    runs-on: ubuntu-latest
+    # A push can wait up to 5 hours for its signed release candidate.
+    timeout-minutes: ${{ github.event_name == 'push' && 330 || 60 }}
+    outputs:
+      test: ${{ steps.apk.outputs.test }}
+      apk: ${{ steps.apk.outputs.file }}
+      image-key: ${{ steps.keys.outputs.image-key }}
+      go-key: ${{ steps.keys.outputs.go-key }}
+      rc-version: ${{ steps.rc.outputs.version }}
+      superseded: ${{ steps.rc.outputs.superseded }}
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Wait for the signed release candidate
+        id: rc
+        if: ${{ (github.event_name == 'push' && needs.plan.outputs.fill-caches != 'true') || inputs.rc_version }}
+        timeout-minutes: ${{ github.event_name == 'push' && 300 || 10 }}
+        env:
+          BEFORE: ${{ github.event.before }}
+          RC_VERSION: ${{ inputs.rc_version }}
+        run: |
+          version() { sed -nE '/^[[:space:]]*(require[[:space:]]+)?tailscale\.com[[:space:]]+v([0-9]+\.[0-9]+\.[0-9]+)([[:space:]].*)?$/{s//\2/p;q;}' "$1"; }
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            rc=$(version go.mod)
+            before=
+            if [[ "$BEFORE" =~ ^[0-9a-f]{40}$ && "$BEFORE" =~ [1-9a-f] ]] && git fetch -q --no-tags --depth=1 origin "$BEFORE" && git show FETCH_HEAD:go.mod > "$RUNNER_TEMP/before.mod"; then
+              before=$(version "$RUNNER_TEMP/before.mod")
+            fi
+            if [[ -z "$rc" || "$rc" == "$before" || "$rc" != "${GITHUB_REF_NAME#release-branch/}".* ]]; then
+              echo "This push isn't a new release candidate"
+              exit 0
+            fi
+          else
+            rc=$RC_VERSION
+            if [[ ! "$rc" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::rc_version must look like 1.108.2"
+              exit 1
+            fi
+          fi
+          echo "version=$rc" >> "$GITHUB_OUTPUT"
+          url="https://pkgs.tailscale.com/release-candidate/tailscale-android-universal-$rc.apk"
+          until curl -fsSL --retry 3 -o tailscale-rc.apk "$url"; do
+            if [[ "$GITHUB_EVENT_NAME" != push ]]; then
+              echo "::error::$url isn't on pkgs.tailscale.com"
+              exit 1
+            fi
+            if git fetch -q --no-tags --depth=1 origin "$GITHUB_REF_NAME" && git show FETCH_HEAD:go.mod > "$RUNNER_TEMP/head.mod"; then
+              head=$(version "$RUNNER_TEMP/head.mod")
+              if [[ -n "$head" && "$head" != "$rc" ]]; then
+                echo "$GITHUB_REF_NAME is on $head now, so the run for that push tests it"
+                echo "superseded=true" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            fi
+            echo "$rc isn't on pkgs.tailscale.com yet, checking again in 5 minutes"
+            sleep 300
+          done
+          echo "file=tailscale-rc.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Decide which APK to test
+        id: apk
+        env:
+          FILL_CACHES: ${{ needs.plan.outputs.fill-caches }}
+          RC_MODE: ${{ (github.event_name == 'push' || inputs.rc_version) && 'true' || 'false' }}
+          RC_FILE: ${{ steps.rc.outputs.file }}
+        run: |
+          {
+            if [[ "$FILL_CACHES" == true ]]; then
+              echo "test=false"
+              echo "caches=true"
+            elif [[ "$RC_MODE" != true ]]; then
+              echo "test=true"
+              echo "caches=true"
+              echo "build=true"
+              echo "file=tailscale-debug.apk"
+            elif [[ -n "$RC_FILE" ]]; then
+              echo "test=true"
+              echo "caches=true"
+              echo "file=$RC_FILE"
+            else
+              echo "test=false"
+            fi
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Compute cache keys
+        id: keys
+        if: steps.apk.outputs.caches == 'true'
+        run: |
+          image=$(sed -n 's/^ANDROID_INTEGRATION_DOCKER_IMAGE := //p' Makefile)
+          {
+            echo "image=$image"
+            echo "image-key=android-integration-image-$image-${{ hashFiles('docker/Dockerfile.android-integration') }}"
+            echo "go-key=android-integration-go-${{ hashFiles('go.sum', 'go.toolchain.rev') }}"
+          } >> "$GITHUB_OUTPUT"
+
+      # The cache paths must match android-emulator-setup's, as they're part
+      # of the cache version.
+      - name: Look up the cached test image
+        id: image-cache
+        if: steps.apk.outputs.caches == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/android-integration-image.tar.zst
+          key: ${{ steps.keys.outputs.image-key }}
+          lookup-only: true
+
+      - name: Look up the cached Go caches
+        id: go-cache
+        if: steps.apk.outputs.caches == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache-docker
+          key: ${{ steps.keys.outputs.go-key }}
+          lookup-only: true
+
+      - name: Build the test image
+        if: steps.apk.outputs.caches == 'true' && steps.image-cache.outputs.cache-hit != 'true'
+        env:
+          IMAGE: ${{ steps.keys.outputs.image }}
+        run: |
+          make docker-build-android-integration-image
+          docker save "$IMAGE" | zstd -T0 -3 -o "$RUNNER_TEMP/android-integration-image.tar.zst"
+
+      - name: Cache the test image
+        if: steps.apk.outputs.caches == 'true' && steps.image-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/android-integration-image.tar.zst
+          key: ${{ steps.keys.outputs.image-key }}
+
+      # Filling the Go caches below needs the test image.
+      - name: Restore the cached test image
+        if: steps.apk.outputs.caches == 'true' && steps.image-cache.outputs.cache-hit == 'true' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/android-integration-image.tar.zst
+          key: ${{ steps.keys.outputs.image-key }}
+          fail-on-cache-miss: true
+
+      - name: Load the cached test image
+        if: steps.apk.outputs.caches == 'true' && steps.image-cache.outputs.cache-hit == 'true' && steps.go-cache.outputs.cache-hit != 'true'
+        run: zstd -dc "$RUNNER_TEMP/android-integration-image.tar.zst" | docker load
+
+      - name: Fill the Go caches for the test image
+        if: steps.apk.outputs.caches == 'true' && steps.go-cache.outputs.cache-hit != 'true'
+        run: |
+          make android-integration-test-go-cache
+          # The container wrote them as root.
+          sudo chown -R "$(id -u):$(id -g)" .cache-docker
+
+      - name: Cache the Go caches for the test image
+        if: steps.apk.outputs.caches == 'true' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache-docker
+          key: ${{ steps.keys.outputs.go-key }}
+
+      - name: Switch to Java 21
+        if: steps.apk.outputs.build == 'true'
+        uses: actions/setup-java@3a4f6e1af504cf6a31855fa899c6aa5355ba6c12 # v4.7.0
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Restore the Go and Gradle caches for the APK
+        if: steps.apk.outputs.build == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+            ~/.cache/tailscale-go
+            ~/.cache/tailscale-go.extracted
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: android-emulator-apk-${{ hashFiles('go.sum', 'go.toolchain.rev', 'android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/*.gradle.kts') }}
+          restore-keys: android-emulator-apk-
+
+      - name: Build the debug APK
+        if: steps.apk.outputs.build == 'true'
+        # The emulator is x86_64, so skip building Go for the other ABIs.
+        run: make tailscale-debug.apk GOMOBILE_TARGET=android/amd64
+
+      # The Gradle daemon holds files under ~/.gradle/caches open, so stop it
+      # before the cache step saves them.
+      - name: Stop Gradle
+        if: steps.apk.outputs.build == 'true'
+        run: cd android && ./gradlew --stop
+
+      - name: Upload the APK
+        if: steps.apk.outputs.test == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: emulator-apk
+          path: ${{ steps.apk.outputs.file }}
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 3
+
+  smoke-test:
+    needs: [plan, build]
+    if: needs.plan.outputs.smoke == 'true' && needs.build.outputs.test == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      report: ${{ steps.report.outputs.report }}
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up the emulator test
+        uses: ./.github/actions/android-emulator-setup
+        with:
+          apk-artifact: emulator-apk
+          image-key: ${{ needs.build.outputs.image-key }}
+          go-key: ${{ needs.build.outputs.go-key }}
+
+      - name: Run smoke test
+        env:
+          TS_TESTWRAPPER_RESULTS_SUMMARY: "1"
+          APK: ${{ needs.build.outputs.apk }}
+        shell: bash
+        run: make android-smoke-test-run DEBUG_APK="$APK" 2>&1 | tee "smoke-test-${GITHUB_RUN_ATTEMPT}.log"
+
+      - name: Make test artifacts readable
+        if: always()
+        continue-on-error: true
+        run: test ! -d integration-artifacts || sudo chmod -R a+rX integration-artifacts
+
+      - name: Upload test artifacts
+        id: artifacts
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke-test-artifacts-${{ github.run_attempt }}
+          path: integration-artifacts/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Report test results
+        id: report
+        if: always()
+        continue-on-error: true
+        uses: ./.github/actions/android-test-report
+        with:
+          check: smoke-test
+          all-recordings-url: ${{ steps.artifacts.outputs.artifact-url }}
+
+  integration-test:
+    needs: [plan, build]
+    if: needs.plan.outputs.integration == 'true' && needs.build.outputs.test == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      report: ${{ steps.report.outputs.report }}
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up the emulator test
+        uses: ./.github/actions/android-emulator-setup
+        with:
+          apk-artifact: emulator-apk
+          image-key: ${{ needs.build.outputs.image-key }}
+          go-key: ${{ needs.build.outputs.go-key }}
+
+      - name: Run integration test
+        env:
+          TS_TESTWRAPPER_RESULTS_SUMMARY: "1"
+          APK: ${{ needs.build.outputs.apk }}
+        shell: bash
+        run: make android-integration-test-run DEBUG_APK="$APK" 2>&1 | tee "integration-test-${GITHUB_RUN_ATTEMPT}.log"
+
+      - name: Report test results
+        id: report
+        if: always()
+        continue-on-error: true
+        uses: ./.github/actions/android-test-report
+        with:
+          check: integration-test
+
+  # A failed build skips the test job, so the notify jobs report the build's
+  # result in that case.
+  notify-smoke-test:
+    needs: [plan, build, smoke-test]
+    if: always() && needs.plan.outputs.smoke == 'true' && (github.event_name != 'push' || (needs.build.outputs.rc-version != '' && needs.build.outputs.superseded != 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      actions: read
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Post results to Slack
+        uses: ./.github/actions/android-slack-notify
+        with:
+          check: smoke-test
+          webhook: ${{ secrets.ANDROID_SLACK_WEBHOOK_URL }}
+          result: ${{ needs.build.result != 'success' && needs.build.result || needs.smoke-test.result }}
+          report: ${{ needs.smoke-test.outputs.report }}
+          combine: ${{ github.event_name == 'pull_request' }}
+          # A nightly run waits up to the integration test's 90-minute job timeout.
+          wait-minutes: ${{ github.event_name == 'schedule' && '90' || '30' }}
+          timeout-minutes: "90"
+          title: ${{ needs.build.outputs.rc-version && format('Android RC {0} Smoke Test', needs.build.outputs.rc-version) || '' }}
+
+  notify-integration-test:
+    needs: [plan, build, integration-test]
+    if: always() && needs.plan.outputs.integration == 'true' && (github.event_name != 'pull_request' || github.run_attempt != '1' || github.event.action == 'labeled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Post results to Slack
+        uses: ./.github/actions/android-slack-notify
+        with:
+          check: integration-test
+          webhook: ${{ secrets.ANDROID_SLACK_WEBHOOK_URL }}
+          result: ${{ needs.build.result != 'success' && needs.build.result || needs.integration-test.result }}
+          report: ${{ needs.integration-test.outputs.report }}
