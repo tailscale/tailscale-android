@@ -234,7 +234,19 @@ $(GOBIN)/gomobile: $(GOBIN)/gobind go.mod go.sum go.toolchain.rev | $(GOBIN)
 $(GOBIN)/gobind: go.mod go.sum go.toolchain.rev
 	./tool/go install golang.org/x/mobile/cmd/gobind
 
+# LIBTAILSCALE_UNSTRIPPED_AARS, if set, is a space-separated list of unstripped
+# single-ABI AARs from earlier "make build-unstripped-aar
+# GOMOBILE_TARGET=android/<arch>" runs, such as CI jobs that each build one
+# ABI. build-unstripped-aar then merges them instead of running gomobile.
+LIBTAILSCALE_UNSTRIPPED_AARS ?=
+
 .PHONY: build-unstripped-aar
+ifneq ($(LIBTAILSCALE_UNSTRIPPED_AARS),)
+build-unstripped-aar: tailscale.version
+	@echo "Merging prebuilt AARs into $(ABS_UNSTRIPPED_AAR)..."
+	mkdir -p $(dir $(ABS_UNSTRIPPED_AAR))
+	bash ./scripts/merge-aars.sh $(ABS_UNSTRIPPED_AAR) $(LIBTAILSCALE_UNSTRIPPED_AARS)
+else
 build-unstripped-aar: tailscale.version $(GOBIN)/gomobile
 	@echo "Running gomobile bind to generate unstripped AAR..."
 	@echo "Output file: $(ABS_UNSTRIPPED_AAR)"
@@ -250,6 +262,7 @@ build-unstripped-aar: tailscale.version $(GOBIN)/gomobile
 	    echo "Error: $(ABS_UNSTRIPPED_AAR) was not created"; exit 1; \
 	fi
 	@echo "Generated unstripped AAR: $(ABS_UNSTRIPPED_AAR)"
+endif
 
 $(UNSTRIPPED_AAR): build-unstripped-aar
 
