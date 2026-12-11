@@ -252,5 +252,5 @@ howett.net/plist v1.0.0 h1:7CrbWYbPPO/PyNy38b2EB/+gYbjCe2DXBxgtOOZbSQM=
 howett.net/plist v1.0.0/go.mod h1:lqaXoTrLY4hg8tnEzNru53gicrbv7rrk+2xJA/7hw9g=
 software.sslmate.com/src/go-pkcs12 v0.7.3 h1:JBQD3FDqYjTeyDAeZQklj2ar88ykBLtALloPJHyAauU=
 software.sslmate.com/src/go-pkcs12 v0.7.3/go.mod h1:Qiz0EyvDRJjjxGyUQa2cCNZn/wMyzrRJ/qcDXOQazLI=
-tailscale.com v1.106.4 h1:ovVFRX+0ftg1mEtfiA6ZO+M3U5UGbQmZE7M9mgA4L7M=
-tailscale.com v1.106.4/go.mod h1:6EuGRqNJEPb8kqgFOFPWRc+/kOBZBMjOl/ita8NATWo=
+tailscale.com v1.106.5 h1:gdgv24eEpaeoQ2ci/7XSUnz8lOBNN0Up/dxq5C3yo0s=
+tailscale.com v1.106.5/go.mod h1:6EuGRqNJEPb8kqgFOFPWRc+/kOBZBMjOl/ita8NATWo=
