@@ -36,14 +36,22 @@ class LoginWithAuthKeyViewModel(
   private val _errorDialog = MutableStateFlow<ErrorDialogType?>(null)
   val errorDialog: StateFlow<ErrorDialogType?> = _errorDialog.asStateFlow()
 
+  // The key stays in this screen's ViewModel and is never saved as a navigation argument.
+  val authKey = MutableStateFlow("")
+  var authKeyAwaitingVpnPermission: String? = null
+  private var loginInProgress = false
+
   // Sets the auth key and invokes the login flow
   fun setAuthKey(authKey: String, onSuccess: () -> Unit) {
+    if (loginInProgress) return
     // The most basic of checks for auth key syntax
     if (authKey.isEmpty()) {
       _errorDialog.value = ErrorDialogType.INVALID_AUTH_KEY
       return
     }
+    loginInProgress = true
     loginActions.loginWithAuthKey(viewModelScope, authKey) {
+      loginInProgress = false
       it.onFailure { _errorDialog.value = ErrorDialogType.ADD_PROFILE_FAILED }
       it.onSuccess { onSuccess() }
     }
