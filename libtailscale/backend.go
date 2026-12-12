@@ -171,10 +171,7 @@ func (a *App) runBackend(ctx context.Context, hardwareAttestation bool) error {
 	if hardwareAttestation {
 		a.backend.SetHardwareAttested()
 	}
-	defer func() {
-		b.devices.Down()
-		b.CloseTUNs()
-	}()
+	defer b.CloseTUNs()
 
 	hc := localapi.HandlerConfig{
 		Actor:    ipnauth.Self,
@@ -296,9 +293,6 @@ func (a *App) runBackend(ctx context.Context, hardwareAttestation bool) error {
 			}
 		case s := <-onDisconnect:
 			if vpnService.service != nil && vpnService.service.ID() == s.ID() {
-				if b.devices.Down() {
-					log.Printf("tunnel brought down on disconnect")
-				}
 				b.CloseTUNs()
 				netns.SetAndroidProtectFunc(nil)
 				netns.SetAndroidBindToNetworkFunc(nil)
@@ -479,9 +473,6 @@ func (a *App) closeVpnService(err error, b *backend) {
 		log.Printf("localapi edit prefs error %v", localApiErr)
 	}
 
-	if b.devices.Down() {
-		log.Printf("tunnel brought down on VPN service error: %v", err)
-	}
 	b.CloseTUNs()
 
 	vpnService.service.DisconnectVPN()
