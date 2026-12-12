@@ -271,6 +271,12 @@ func (d *multiTUN) Close() error {
 	return d.closedErr
 }
 
+// Done is closed when the multiTUN is permanently closed. Errors from a
+// replaced underlying device do not close it.
+func (d *multiTUN) Done() <-chan struct{} {
+	return d.close
+}
+
 func (d *multiTUN) BatchSize() int {
 	// TODO(raggi): currently Android disallows the necessary ioctls to enable
 	// batching. File a bug.

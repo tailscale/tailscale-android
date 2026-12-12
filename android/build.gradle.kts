@@ -26,12 +26,21 @@ android {
     versionCode = computeVersionCode()
     versionName = getVersionProperty("VERSION_LONG")
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    manifestPlaceholders["appLabel"] = "@string/app_name"
 
     buildConfigField(
         "boolean",
         "USE_GOOGLE_DNS_FALLBACK",
         getLocalProperty("tailscale.useGoogleDnsFallback", "true"),
     )
+    // Simultaneous tailnets UI; the Go side additionally needs the
+    // ts_android_multi_profile build tag (see scripts/build-multitailnet.sh).
+    buildConfigField("boolean", "EXPERIMENTAL_MULTI_PROFILE", "false")
+    if (providers.gradleProperty("experimentalMultiProfile").orNull == "true") {
+      // Match the Go library built by build-multitailnet.sh. Other dependencies
+      // ship 32-bit libraries too, which must not advertise unsupported devices.
+      ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
   }
 
   compileOptions {
@@ -50,7 +59,15 @@ android {
   namespace = "com.tailscale.ipn"
 
   buildTypes {
-    debug { manifestPlaceholders["leanbackRequired"] = isTV() }
+    debug {
+      manifestPlaceholders["leanbackRequired"] = isTV()
+      if (providers.gradleProperty("experimentalMultiProfile").orNull == "true") {
+        applicationIdSuffix = ".multitailnet"
+        manifestPlaceholders["appLabel"] = "Tailscale DEV"
+        versionNameSuffix = "-multitailnet"
+        buildConfigField("boolean", "EXPERIMENTAL_MULTI_PROFILE", "true")
+      }
+    }
 
     release {
       manifestPlaceholders["leanbackRequired"] = isTV()
@@ -88,6 +105,7 @@ dependencies {
   implementation(libs.androidx.compose.material.icons)
   implementation(libs.androidx.compose.ui)
   debugImplementation(libs.androidx.compose.ui.tooling)
+  debugImplementation("androidx.compose.ui:ui-test-manifest")
   implementation(libs.androidx.compose.ui.toolingPreview)
   implementation(libs.androidx.lifecycle.viewmodel.ktx)
   implementation(libs.androidx.lifecycle.runtime.compose)
@@ -111,6 +129,7 @@ dependencies {
 
   // Integration tests.
   androidTestImplementation(platform(libs.androidx.compose.bom))
+  androidTestImplementation("androidx.compose.ui:ui-test-junit4")
   androidTestImplementation(libs.androidx.test.runner)
   androidTestImplementation(libs.androidx.test.ext.junit)
   androidTestImplementation(libs.androidx.test.ext.junitKtx)

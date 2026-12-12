@@ -112,7 +112,22 @@ type backend struct {
 	// when no nameservers are provided by Tailscale.
 	avoidEmptyDNS bool
 
-	appCtx AppContext
+	appCtx             AppContext
+	experimentalMode   bool
+	experimentalRebind func()
+	// experimentalEvent, if set, records VPN service and network transitions.
+	experimentalEvent func(kind, msg string, err error)
+	// tunGeneration counts VPN interfaces established by updateTUN.
+	tunGeneration atomic.Uint64
+	// vpnServiceUp reports whether runBackend holds an Android VpnService.
+	vpnServiceUp atomic.Bool
+	// tunReady reports whether the last updateTUN for the current service
+	// established an interface; tunErr holds the last establish failure.
+	tunReady atomic.Bool
+	tunErr   atomic.Pointer[string]
+	// experimentalWake, if set, asks the experimental coordinator to
+	// re-evaluate the VPN lifecycle now. It must not block.
+	experimentalWake func()
 
 	// androidNetwork is the last network snapshot applied by runBackend. DNS
 	// recompilation reads its DNS config rather than Kotlin's newer queued state.
@@ -127,8 +142,19 @@ func (b *backend) applyAndroidNetworkChange(change networkState) {
 		// them when its LinkProperties arrive.
 		change.dnsConfig = b.androidNetwork.dnsConfig
 	}
+	old := b.androidNetwork
 	b.androidNetwork = change
 	b.androidNetworkMu.Unlock()
+	if b.experimentalEvent != nil {
+		switch {
+		case change.networkHandle == 0:
+			b.experimentalEvent("network", "Underlying network lost", nil)
+		case change.networkHandle != old.networkHandle:
+			b.experimentalEvent("network", fmt.Sprintf("Underlying network changed to %q", change.ifname), nil)
+		case change.dnsConfig != old.dnsConfig:
+			b.experimentalEvent("network", "Underlying network DNS changed", nil)
+		}
+	}
 
 	netmon.UpdateLastKnownDefaultGateway(change.gateway)
 	b.NetworkChanged(change.ifname)
@@ -243,6 +269,12 @@ func (a *App) runBackend(ctx context.Context, hardwareAttestation bool) error {
 			}
 		case c := <-configs:
 			cfg = c
+			if vpnService.service == nil && b.experimentalMode {
+				// The coordinator must not treat a config with no VPN service
+				// as installed. runBackend applies it when a service starts.
+				configErrs <- errVPNServiceAbsent
+				break
+			}
 			if vpnService.service == nil || !b.isConfigNonNilAndDifferent(cfg.rcfg, cfg.dcfg) {
 				configErrs <- nil
 				break
@@ -263,12 +295,18 @@ func (a *App) runBackend(ctx context.Context, hardwareAttestation bool) error {
 					// versions even when they're not using exit nodes. I'd rather the
 					// relatively few number of exit node users file bug reports if Tailscale
 					// doesn't work and then we can look for this log print.
+					if b.experimentalMode {
+						return errors.New("experimental VPN socket protection failed")
+					}
 					log.Printf("[unexpected] VpnService.protect(%d) returned false", fd)
 				}
 				return nil // even on error. see big TODO above.
 			})
 			netns.SetAndroidBindToNetworkFunc(func(fd int) error {
 				if ok := a.appCtx.BindSocketToNetwork(int32(fd)); !ok {
+					if b.experimentalMode {
+						return errors.New("experimental VPN socket binding failed")
+					}
 					log.Printf("[unexpected] IPNService.bindSocketToNetwork(%d) returned false", fd)
 				}
 				return nil
@@ -283,8 +321,15 @@ func (a *App) runBackend(ctx context.Context, hardwareAttestation bool) error {
 			// which restores connectivity.
 			// See https://github.com/tailscale/corp/issues/13814
 			b.backend.DebugRebind()
+			if b.experimentalRebind != nil {
+				b.experimentalRebind()
+			}
+			if b.experimentalEvent != nil {
+				b.experimentalEvent("vpn", "VPN service started; transports rebound", nil)
+			}
 
 			vpnService.service = s
+			b.setVPNService(true)
 
 			if state >= ipn.Starting && b.isConfigNonNilAndDifferent(cfg.rcfg, cfg.dcfg) {
 				if err := b.updateTUN(cfg.rcfg, cfg.dcfg); err != nil {
@@ -297,6 +342,10 @@ func (a *App) runBackend(ctx context.Context, hardwareAttestation bool) error {
 				netns.SetAndroidProtectFunc(nil)
 				netns.SetAndroidBindToNetworkFunc(nil)
 				vpnService.service = nil
+				b.setVPNService(false)
+				if b.experimentalEvent != nil {
+					b.experimentalEvent("vpn", "VPN service disconnected", nil)
+				}
 			}
 		case <-networkStates.pending:
 			change := networkStates.peek()
@@ -310,6 +359,12 @@ func (a *App) runBackend(ctx context.Context, hardwareAttestation bool) error {
 				lastAndroidNetworkHandle != change.networkHandle &&
 				lastAndroidIfname == change.ifname && change.ifname != "" {
 				b.backend.DebugRebind()
+				if b.experimentalRebind != nil {
+					b.experimentalRebind()
+				}
+				if b.experimentalEvent != nil {
+					b.experimentalEvent("network", "Replacement network on the same interface; transports rebound", nil)
+				}
 			}
 			lastAndroidNetworkHandle = change.networkHandle
 			lastAndroidIfname = change.ifname
@@ -384,8 +439,12 @@ func (a *App) newBackend(dataDir string, appCtx AppContext, store *stateStore,
 		GetBaseConfigFunc: b.getDNSBaseConfig,
 	}
 	b.vpnFacade = vf
+	b.experimentalMode = experimentalEnabled(appCtx)
+	if b.experimentalMode {
+		vf.SetBoth = func(*router.Config, *dns.OSConfig) error { return nil }
+	}
 	engine, err := wgengine.NewUserspaceEngine(logf, wgengine.Config{
-		Tun:            b.devices,
+		Tun:            appEngineTUN(b),
 		Router:         vf,
 		DNS:            vf,
 		ReconfigureVPN: vf.ReconfigureVPN,
@@ -408,8 +467,8 @@ func (a *App) newBackend(dataDir string, appCtx AppContext, store *stateStore,
 		return nil, fmt.Errorf("netstack.Create: %w", err)
 	}
 	sys.Set(ns)
-	ns.ProcessLocalIPs = false // let Android kernel handle it; VpnBuilder sets this up
-	ns.ProcessSubnets = true   // for Android-being-an-exit-node support
+	ns.ProcessLocalIPs = b.experimentalMode // let Android kernel handle it; VpnBuilder sets this up
+	ns.ProcessSubnets = true                // for Android-being-an-exit-node support
 	sys.NetstackRouter.Set(true)
 	if w, ok := sys.Tun.GetOK(); ok {
 		w.Start()
@@ -433,6 +492,7 @@ func (a *App) newBackend(dataDir string, appCtx AppContext, store *stateStore,
 	b.engine = engine
 	b.backend = lb
 	b.sys = sys
+	initializeExperimental(b, ns, dialer)
 	go func() {
 		err := lb.Start(ipn.Options{})
 		if err != nil {
@@ -477,4 +537,29 @@ func (a *App) closeVpnService(err error, b *backend) {
 
 	vpnService.service.DisconnectVPN()
 	vpnService.service = nil
+	b.setVPNService(false)
+}
+
+// errVPNServiceAbsent is returned to the experimental coordinator when it
+// applies a VPN configuration while no VpnService is running.
+var errVPNServiceAbsent = errors.New("VPN service is not running")
+
+// setVPNService records whether an Android VpnService is held and wakes the
+// experimental coordinator, which ties other tailnets to the VPN's lifetime.
+func (b *backend) setVPNService(up bool) {
+	b.vpnServiceUp.Store(up)
+	if !up {
+		b.tunReady.Store(false)
+	}
+	if b.experimentalWake != nil {
+		b.experimentalWake()
+	}
+}
+
+// currentAndroidNetwork summarizes the last applied underlying network,
+// without addresses or DNS servers.
+func (b *backend) currentAndroidNetwork() *androidNetworkSummary {
+	b.androidNetworkMu.RLock()
+	defer b.androidNetworkMu.RUnlock()
+	return &androidNetworkSummary{Interface: b.androidNetwork.ifname, Online: b.androidNetwork.networkHandle != 0}
 }

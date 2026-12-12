@@ -79,6 +79,18 @@ var googleDNSServers = []netip.Addr{
 func (b *backend) updateTUN(rcfg *router.Config, dcfg *dns.OSConfig) error {
 	b.logger.Logf("updateTUN: changed")
 	defer b.logger.Logf("updateTUN: finished")
+	defer func() {
+		// Readiness means this call established an interface. A config that
+		// removes the interface, or a failure, leaves the VPN not ready.
+		ready := err == nil && len(rcfg.LocalAddrs) != 0
+		b.tunReady.Store(ready)
+		if err != nil {
+			msg := err.Error()
+			b.tunErr.Store(&msg)
+		} else if ready {
+			b.tunErr.Store(nil)
+		}
+	}()
 
 	if len(rcfg.LocalAddrs) == 0 {
 		b.logger.Logf("updateTUN: closing old TUNs")
@@ -221,6 +233,7 @@ func (b *backend) updateTUN(rcfg *router.Config, dcfg *dns.OSConfig) error {
 	b.logger.Logf("updateTUN: created TUN device")
 
 	b.devices.add(tunDev)
+	b.tunGeneration.Add(1)
 	b.logger.Logf("updateTUN: added TUN device")
 
 	b.lastCfg = rcfg
@@ -241,6 +254,7 @@ func closeFileDescriptor() error {
 // CloseVPN closes any active TUN devices.
 func (b *backend) CloseTUNs() {
 	b.lastCfg = nil
+	b.tunReady.Store(false)
 	b.devices.Shutdown()
 }
 
