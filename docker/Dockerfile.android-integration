@@ -62,8 +62,8 @@ RUN yes | sdkmanager --licenses >/dev/null && \
         "platforms;android-34" \
         "system-images;android-33;google_apis;x86_64"
 
-COPY scripts/run-android-integration-test-docker.sh /usr/local/bin/run-android-integration-test
-RUN chmod 0755 /usr/local/bin/run-android-integration-test
-
+# The test runner script isn't copied in. The Makefile runs it from the
+# checkout mounted at /workspace, so changing it doesn't invalidate this
+# image or CI's cached copy of it.
 WORKDIR /workspace
-CMD ["/usr/local/bin/run-android-integration-test"]
+CMD ["bash", "/workspace/scripts/run-android-integration-test-docker.sh"]

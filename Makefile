@@ -17,7 +17,7 @@ DOCKER_IMAGE := tailscale-android-build-amd64-20261106-1
 # integration tests. Bump this tag when docker/Dockerfile.android-integration
 # or the required tool versions change, using:
 # tailscale-android-integration-amd64-YYYYMMDD-N
-ANDROID_INTEGRATION_DOCKER_IMAGE := tailscale-android-integration-amd64-20261118-1
+ANDROID_INTEGRATION_DOCKER_IMAGE := tailscale-android-integration-amd64-20261207-1
 export TS_USE_TOOLCHAIN=1
 
 # If set, additional comma-separated build tags passed to the libtailscale Go
@@ -234,7 +234,19 @@ $(GOBIN)/gomobile: $(GOBIN)/gobind go.mod go.sum go.toolchain.rev | $(GOBIN)
 $(GOBIN)/gobind: go.mod go.sum go.toolchain.rev
 	./tool/go install golang.org/x/mobile/cmd/gobind
 
+# LIBTAILSCALE_UNSTRIPPED_AARS, if set, is a space-separated list of unstripped
+# single-ABI AARs from earlier "make build-unstripped-aar
+# GOMOBILE_TARGET=android/<arch>" runs, such as CI jobs that each build one
+# ABI. build-unstripped-aar then merges them instead of running gomobile.
+LIBTAILSCALE_UNSTRIPPED_AARS ?=
+
 .PHONY: build-unstripped-aar
+ifneq ($(LIBTAILSCALE_UNSTRIPPED_AARS),)
+build-unstripped-aar: tailscale.version
+	@echo "Merging prebuilt AARs into $(ABS_UNSTRIPPED_AAR)..."
+	mkdir -p $(dir $(ABS_UNSTRIPPED_AAR))
+	bash ./scripts/merge-aars.sh $(ABS_UNSTRIPPED_AAR) $(LIBTAILSCALE_UNSTRIPPED_AARS)
+else
 build-unstripped-aar: tailscale.version $(GOBIN)/gomobile
 	@echo "Running gomobile bind to generate unstripped AAR..."
 	@echo "Output file: $(ABS_UNSTRIPPED_AAR)"
@@ -250,6 +262,7 @@ build-unstripped-aar: tailscale.version $(GOBIN)/gomobile
 	    echo "Error: $(ABS_UNSTRIPPED_AAR) was not created"; exit 1; \
 	fi
 	@echo "Generated unstripped AAR: $(ABS_UNSTRIPPED_AAR)"
+endif
 
 $(UNSTRIPPED_AAR): build-unstripped-aar
 
@@ -472,23 +485,34 @@ docker-run-build: clean jarsign-env docker-build-image docker-android-dir ## Run
 docker-tailscale-debug: docker-build-image docker-android-dir ## Build tailscale-debug.apk inside the docker env (stable signer across runs)
 	@docker run --rm $(DOCKER_RUN_VOLS) $(DOCKER_IMAGE) make tailscale-debug GOMOBILE_TARGET=$(GOMOBILE_TARGET)
 
+# ANDROID_INTEGRATION_DOCKER_RUN_ARGS are the docker run arguments shared by
+# everything run in the integration test image. The Go caches must be mounted
+# at the same paths for every run, or the compiled packages won't be reused.
+ANDROID_INTEGRATION_DOCKER_RUN_ARGS := \
+	-v $(CURDIR):/workspace \
+	-v $(DOCKER_GO_CACHE_DIR):/root/.cache \
+	--env GOPATH=/root/.cache/go \
+	--env GOMODCACHE=/root/.cache/go/pkg/mod \
+	-w /workspace
+
 define run-androidvmtest
 	@rm -f $(ANDROID_TEST_SUMMARY) $(ANDROID_TEST_RESULTS)
 	@docker run --rm --device /dev/kvm \
-		-v $(CURDIR):/workspace \
+		$(ANDROID_INTEGRATION_DOCKER_RUN_ARGS) \
 		-v $(DOCKER_ANDROID_INTEGRATION_DIR):/root/.android \
-		-v $(DOCKER_GO_CACHE_DIR):/root/.cache \
-		--env GOPATH=/root/.cache/go \
-		--env GOMODCACHE=/root/.cache/go/pkg/mod \
 		--env GITHUB_ACTIONS \
 		--env GITHUB_REPOSITORY \
 		--env GITHUB_STEP_SUMMARY=/workspace/$(ANDROID_TEST_SUMMARY) \
 		--env TS_TESTWRAPPER_RESULTS_JSON=/workspace/$(ANDROID_TEST_RESULTS) \
 		--env TS_TESTWRAPPER_RESULTS_SUMMARY \
-		-w /workspace \
 		$(ANDROID_INTEGRATION_DOCKER_IMAGE) \
-		/usr/local/bin/run-android-integration-test /workspace/$(DEBUG_APK) -artifacts -outputdir=/workspace/$(ANDROID_INTEGRATION_ARTIFACTS_DIR) $(1)
+		bash /workspace/scripts/run-android-integration-test-docker.sh /workspace/$(DEBUG_APK) -artifacts -outputdir=/workspace/$(ANDROID_INTEGRATION_ARTIFACTS_DIR) $(1)
 endef
+
+.PHONY: android-integration-test-go-cache
+android-integration-test-go-cache: docker-build-android-integration-image docker-android-integration-dir ## Download and compile the Go code the Android integration tests run, without running them
+	@docker run --rm $(ANDROID_INTEGRATION_DOCKER_RUN_ARGS) $(ANDROID_INTEGRATION_DOCKER_IMAGE) \
+		bash -c './tool/go build -o /dev/null tailscale.com/cmd/testwrapper && ./tool/go test -count=1 -run "^$$" ./integration/androidvmtest'
 
 .PHONY: android-integration-test
 android-integration-test: docker-tailscale-debug android-integration-test-run ## Build APK and run adb-backed Android integration tests in Docker
