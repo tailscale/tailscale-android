@@ -7,7 +7,6 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.PendingIntent
-import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.RestrictionsManager
@@ -20,6 +19,8 @@ import android.util.Log
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -54,7 +55,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import libtailscale.Libtailscale
 
@@ -66,7 +66,7 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
     const val KEY_EXPIRY_CHANNEL_ID = "tailscale-key-expiry"
     const val KEY_EXPIRY_NOTIFICATION_ID = 3
     // Key to store the SAF URI in EncryptedSharedPreferences.
-    private val PREF_KEY_SAF_URI = "saf_directory_uri"
+    private const val PREF_KEY_SAF_URI = "saf_directory_uri"
     private const val TAG = "App"
     private val interfaceJson = Json { encodeDefaults = true }
     private lateinit var appInstance: App
@@ -164,7 +164,7 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
   private fun initializeApp() {
     // Check if a directory URI has already been stored.
     val storedUri = getStoredDirectoryUri()
-    val rm = getSystemService(Context.RESTRICTIONS_SERVICE) as RestrictionsManager
+    val rm = getSystemService(RESTRICTIONS_SERVICE) as RestrictionsManager
     val restrictions = MDMSettings.resolveRestrictions(this, rm)
     val hardwareAttestation =
         restrictions?.getBoolean(MDMSettings.KEY_HARDWARE_ATTESTATION, true) ?: true
@@ -183,12 +183,11 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
     }
     healthNotifier = HealthNotifier(Notifier.health, Notifier.state, applicationScope)
     favoritesManager = FavoritesManager(Notifier.state, Notifier.netmap, applicationScope)
-    connectivityManager = this.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    connectivityManager = this.getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
     NetworkChangeCallback.monitorDnsChanges(connectivityManager, dns)
     initViewModels()
     applicationScope.launch {
-      val restrictionsManager =
-          getSystemService(Context.RESTRICTIONS_SERVICE) as RestrictionsManager
+      val restrictionsManager = getSystemService(RESTRICTIONS_SERVICE) as RestrictionsManager
       MDMSettings.update(get(), restrictionsManager)
     }
     applicationScope.launch {
@@ -259,8 +258,13 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
 
   private fun initViewModels() {
     appViewModel =
-        ViewModelProvider(this, AppViewModelFactory(this, ShareFileHelper.observeTaildropPrompt()))
-            .get(AppViewModel::class.java)
+        ViewModelProvider(
+            this,
+            AppViewModelFactory(
+                this,
+                ShareFileHelper.observeTaildropPrompt(),
+            ),
+        )[AppViewModel::class.java]
   }
 
   fun setWantRunning(wantRunning: Boolean, onSuccess: (() -> Unit)? = null) {
@@ -280,10 +284,10 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
   // library and writes it to a global encrypted preference store.
   @Throws(IOException::class, GeneralSecurityException::class)
   override fun encryptToPref(prefKey: String?, plaintext: String?) {
-    getEncryptedPrefs().edit().putString(prefKey, plaintext).commit()
+    getEncryptedPrefs().edit(commit = true) { putString(prefKey, plaintext) }
   }
 
-  // decryptFromPref decrypts a encrypted preference using the Jetpack Security
+  // decryptFromPref decrypts an encrypted preference using the Jetpack Security
   // library and returns the plaintext.
   @Throws(IOException::class, GeneralSecurityException::class)
   override fun decryptFromPref(prefKey: String?): String? {
@@ -294,7 +298,7 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
     val prefix = "statestore-"
     val keys =
         getEncryptedPrefs()
-            .getAll()
+            .all
             .keys
             .filter { it.startsWith(prefix) }
             .map { it.removePrefix(prefix) }
@@ -302,9 +306,11 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
   }
 
   @Throws(IOException::class, GeneralSecurityException::class)
-  fun getEncryptedPrefs(): SharedPreferences {
+  fun getEncryptedPrefs(): SharedPreferences = encryptedPrefsInstance
+
+  private val encryptedPrefsInstance: SharedPreferences by lazy {
     val key = MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
-    return EncryptedSharedPreferences.create(
+    EncryptedSharedPreferences.create(
         this,
         "secret_shared_prefs",
         key,
@@ -315,7 +321,7 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
 
   fun getStoredDirectoryUri(): Uri? {
     val uriString = getEncryptedPrefs().getString(PREF_KEY_SAF_URI, null)
-    return uriString?.let { Uri.parse(it) }
+    return uriString?.toUri()
   }
 
   /*
@@ -406,7 +412,7 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
                 pointToPoint = nif.isPointToPoint,
                 multicast = nif.supportsMulticast(),
                 addrs = addrs,
-            )
+            ),
         )
       } catch (_: Exception) {
         continue
@@ -452,7 +458,7 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
     try {
       val list = setting.value as? List<*>
       return Json.encodeToString(list)
-    } catch (e: Exception) {
+    } catch (_: Exception) {
       TSLog.d("MDM", "$key value cannot be serialized to JSON. Throwing NoSuchKeyException.")
       throw MDMSettings.NoSuchKeyException()
     }
@@ -463,11 +469,8 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
   }
 
   override fun hardwareAttestationKeySupported(): Boolean {
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-      packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
-    } else {
-      false
-    }
+    return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+        packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
   }
 
   private lateinit var keyStore: HardwareKeyStore
@@ -602,7 +605,7 @@ open class UninitializedApp : Application() {
   }
 
   protected fun setAbleToStartVPN(rdy: Boolean) {
-    getUnencryptedPrefs().edit().putBoolean(ABLE_TO_START_VPN_KEY, rdy).apply()
+    getUnencryptedPrefs().edit { putBoolean(ABLE_TO_START_VPN_KEY, rdy) }
   }
 
   /** This function can be called without initializing the App. */
@@ -758,7 +761,7 @@ open class UninitializedApp : Application() {
             .setContentIntent(pendingIntent)
     if (!vpnRunning || !hideDisconnectAction) {
       builder.addAction(
-          NotificationCompat.Action.Builder(0, actionLabel, pendingButtonIntent).build()
+          NotificationCompat.Action.Builder(0, actionLabel, pendingButtonIntent).build(),
       )
     }
     return builder.build()
@@ -768,15 +771,12 @@ open class UninitializedApp : Application() {
 
     // Force client logging to be enabled, when the device is managed by MDM
     // Later this could become a dedicated MDMSetting / restriction.
-    if (MDMSettings.isMDMConfigured) {
-      return true
-    }
-
-    return getUnencryptedPrefs().getBoolean(IS_CLIENT_LOGGING_ENABLED_KEY, true)
+    return MDMSettings.isMDMConfigured ||
+        getUnencryptedPrefs().getBoolean(IS_CLIENT_LOGGING_ENABLED_KEY, true)
   }
 
   fun updateIsClientLoggingEnabled(value: Boolean) {
-    getUnencryptedPrefs().edit().putBoolean(IS_CLIENT_LOGGING_ENABLED_KEY, value).apply()
+    getUnencryptedPrefs().edit { putBoolean(IS_CLIENT_LOGGING_ENABLED_KEY, value) }
     App.get().getLibtailscaleApp().setClientLoggingEnabled(getIsClientLoggingEnabled())
   }
 
@@ -786,17 +786,14 @@ open class UninitializedApp : Application() {
       return
     }
 
-    getUnencryptedPrefs().edit().putStringSet(SELECTED_APPS_KEY, packageNames.toSet()).apply()
+    getUnencryptedPrefs().edit { putStringSet(SELECTED_APPS_KEY, packageNames.toSet()) }
 
     this.restartVPN()
   }
 
   fun switchUserSelectedPackages() {
-    getUnencryptedPrefs()
-        .edit()
-        .putBoolean(ALLOW_SELECTED_APPS_KEY, !allowSelectedPackages())
-        .apply()
-    getUnencryptedPrefs().edit().putStringSet(SELECTED_APPS_KEY, setOf()).apply()
+    getUnencryptedPrefs().edit { putBoolean(ALLOW_SELECTED_APPS_KEY, !allowSelectedPackages()) }
+    getUnencryptedPrefs().edit { putStringSet(SELECTED_APPS_KEY, setOf()) }
 
     this.restartVPN()
   }
