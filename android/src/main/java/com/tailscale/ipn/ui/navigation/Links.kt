@@ -1,7 +1,7 @@
 // Copyright (c) Tailscale Inc & AUTHORS
 // SPDX-License-Identifier: BSD-3-Clause
 
-package com.tailscale.ipn.ui
+package com.tailscale.ipn.ui.navigation
 
 object Links {
   const val DEFAULT_CONTROL_URL = "https://controlplane.tailscale.com"
