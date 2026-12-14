@@ -17,24 +17,34 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tailscale.ipn.R
 import com.tailscale.ipn.ui.components.Header
+import com.tailscale.ipn.ui.dataSource.TaildropDirectoryDataSource
 import com.tailscale.ipn.ui.theme.exitNodeToggleButton
 import com.tailscale.ipn.ui.util.AndroidTVUtil
 import com.tailscale.ipn.ui.util.Lists
 import com.tailscale.ipn.ui.util.friendlyDirName
 import com.tailscale.ipn.ui.viewModel.PermissionsViewModel
+import com.tailscale.ipn.ui.viewModel.PermissionsViewModelFactory
 import com.tailscale.ipn.util.TSLog
 
 @Composable
 fun TaildropDirView(
     backToPermissionsView: () -> Unit,
     openDirectoryLauncher: ActivityResultLauncher<Uri?>,
-    permissionsViewModel: PermissionsViewModel,
+    dataSource: TaildropDirectoryDataSource,
 ) {
+  val factory = remember(dataSource) { PermissionsViewModelFactory(dataSource) }
+  val permissionsViewModel: PermissionsViewModel = viewModel(factory = factory)
+  val currentDir by permissionsViewModel.currentDir.collectAsState()
+  val displayPath = currentDir?.let { friendlyDirName(it) } ?: "No access"
+  TSLog.d("TaildropDirView", "currentDir in UI: $currentDir")
+
   Scaffold(
       topBar = {
         Header(
@@ -42,7 +52,7 @@ fun TaildropDirView(
             onBack = backToPermissionsView,
             isTv = AndroidTVUtil.isAndroidTV(),
         )
-      }
+      },
   ) { innerPadding ->
     LazyColumn(modifier = Modifier.padding(innerPadding)) {
       item {
@@ -65,10 +75,6 @@ fun TaildropDirView(
       item("divider0") { Lists.SectionDivider() }
 
       item {
-        val currentDir by permissionsViewModel.currentDir.collectAsState()
-        TSLog.d("TaildropDirView", "currentDir in UI: $currentDir")
-        val displayPath = currentDir?.let { friendlyDirName(it) } ?: "No access"
-
         ListItem(
             headlineContent = {
               Text(

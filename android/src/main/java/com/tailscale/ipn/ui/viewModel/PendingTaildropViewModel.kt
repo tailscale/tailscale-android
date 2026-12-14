@@ -8,7 +8,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.tailscale.ipn.TaildropDirectoryStore
+import com.tailscale.ipn.App
 import com.tailscale.ipn.ui.model.Ipn
 import com.tailscale.ipn.ui.notifier.Notifier
 import com.tailscale.ipn.ui.notifier.TaildropNotifier
@@ -141,7 +141,7 @@ class PendingTaildropViewModel : ViewModel() {
 
   fun openTaildropFolder(context: Context) {
     val treeUri =
-        runCatching { TaildropDirectoryStore.loadSavedDir() }.getOrNull()
+        runCatching { App.get().taildropDirectoryStore.persisted() }.getOrNull()
             ?: run {
               TSLog.w(TAG, "openTaildropFolder: no saved Taildrop dir")
               return
