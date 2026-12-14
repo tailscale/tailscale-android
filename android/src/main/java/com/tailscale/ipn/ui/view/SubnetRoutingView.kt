@@ -29,10 +29,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tailscale.ipn.R
-import com.tailscale.ipn.ui.Links.SUBNET_ROUTERS_KB_URL
 import com.tailscale.ipn.ui.components.Header
 import com.tailscale.ipn.ui.components.ListItemSwitch
 import com.tailscale.ipn.ui.dataSource.SubnetRoutingDataSource
+import com.tailscale.ipn.ui.navigation.Links.SUBNET_ROUTERS_KB_URL
 import com.tailscale.ipn.ui.theme.AppTheme
 import com.tailscale.ipn.ui.util.AndroidTVUtil
 import com.tailscale.ipn.ui.util.Lists
