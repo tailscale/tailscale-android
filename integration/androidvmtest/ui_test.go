@@ -205,7 +205,7 @@ func pollUIFor(t *testing.T, adb adbRunner, what string, timeout time.Duration, 
 				if strings.HasPrefix(title, appString(t, strAppName)+" ") {
 					t.Fatalf("Android shows %q", title)
 				}
-				t.Logf("tapping Wait on %q", title)
+				t.Logf("tapping %q on %q", wait.Text, title)
 				tap(t, adb, wait)
 			} else if step(s) {
 				return s
@@ -221,6 +221,14 @@ func pollUIFor(t *testing.T, adb adbRunner, what string, timeout time.Duration, 
 func notResponding(s uiScreen) (title string, wait uiNode, ok bool) {
 	wait, ok = s.find(withResourceIDSuffix(":id/aerr_wait"))
 	alert, _ := s.find(withResourceIDSuffix(":id/alertTitle"))
+
+	// Wait lets the hung launcher repeatedly interrupt taps during login.
+	if ok && alert.Text == "Pixel Launcher isn't responding" {
+		if closeApp, found := s.find(withResourceIDSuffix(":id/aerr_close")); found {
+			return alert.Text, closeApp, true
+		}
+	}
+
 	return alert.Text, wait, ok
 }
 
@@ -436,7 +444,7 @@ func TestNotResponding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if title, wait, ok := notResponding(s); !ok || title != "Pixel Launcher isn't responding" || wait.Text != "Wait" {
+	if title, wait, ok := notResponding(s); !ok || title != "Pixel Launcher isn't responding" || wait.Text != "Close app" {
 		t.Errorf("notResponding = %q, %+v, %v; want the Pixel Launcher title and the Wait button", title, wait, ok)
 	}
 	normal, err := parseUIDump(sampleUIDump)
