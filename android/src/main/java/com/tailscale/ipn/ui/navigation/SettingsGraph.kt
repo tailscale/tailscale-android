@@ -16,6 +16,7 @@ import com.tailscale.ipn.ui.dataSource.SettingsDataSourceImpl
 import com.tailscale.ipn.ui.dataSource.SubnetRoutingDataSourceImpl
 import com.tailscale.ipn.ui.dataSource.TailnetLockSetupDataSourceImpl
 import com.tailscale.ipn.ui.dataSource.UserSwitcherDataSourceImpl
+import com.tailscale.ipn.ui.repository.ProfilesRepository
 import com.tailscale.ipn.ui.view.AboutView
 import com.tailscale.ipn.ui.view.BugReportView
 import com.tailscale.ipn.ui.view.DNSSettingsView
@@ -74,6 +75,7 @@ fun NavGraphBuilder.settingsGraph(
     mainViewModel: MainViewModel,
     appViewModel: AppViewModel,
     permissionsViewModel: PermissionsViewModel,
+    profilesRepository: ProfilesRepository,
     directoryPickerLauncher: ActivityResultLauncher<Uri?>,
     onOpenAppSettings: () -> Unit,
 ) {
@@ -150,6 +152,7 @@ fun NavGraphBuilder.settingsGraph(
           userSwitcherNav = userSwitcherNav,
           dataSource = dataSource,
           loginActions = loginActions,
+          profilesRepository = profilesRepository,
       )
     }
     composable<PermissionsRoute> {
