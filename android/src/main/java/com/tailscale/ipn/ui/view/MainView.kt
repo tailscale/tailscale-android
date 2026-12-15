@@ -65,6 +65,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -110,8 +111,11 @@ import com.tailscale.ipn.ui.util.Lists
 import com.tailscale.ipn.ui.util.LoadingIndicator
 import com.tailscale.ipn.ui.util.PeerSet
 import com.tailscale.ipn.ui.util.PeerSet.Companion.FAVORITES_ID
+import com.tailscale.ipn.ui.util.httpURL
 import com.tailscale.ipn.ui.util.itemsWithDividers
+import com.tailscale.ipn.ui.util.openExternalUri
 import com.tailscale.ipn.ui.util.set
+import com.tailscale.ipn.ui.util.sshTarget
 import com.tailscale.ipn.ui.viewModel.AppViewModel
 import com.tailscale.ipn.ui.viewModel.IpnViewModel.NodeState
 import com.tailscale.ipn.ui.viewModel.MainViewModel
@@ -684,6 +688,9 @@ fun PeerList(
   val searchTermStr by viewModel.searchTerm.collectAsState()
   val expandedPeer by viewModel.expandedMenuPeer.collectAsState()
   val netmap by viewModel.netmap.collectAsState()
+  val services by viewModel.services.collectAsState()
+  val magicDNSSuffix by viewModel.magicDNSSuffix.collectAsState()
+  val sshRequest by viewModel.sshRequest.collectAsState()
   val showNoResults by remember {
     derivedStateOf { searchTermStr.isNotEmpty() && peerList.isEmpty() }
   }
@@ -737,6 +744,8 @@ fun PeerList(
       )
     }
   }
+
+  sshRequest?.let { SshUserDialog(target = it, onDismiss = viewModel::dismissSsh) }
 
   Column(modifier = Modifier.fillMaxSize()) {
     if (enableSearch && FeatureFlags.isEnabled("enable_new_search")) {
@@ -816,8 +825,15 @@ fun PeerList(
         }
       }
 
+      // Services go after the pinned section (if any) and before the per-user device sections.
+      val servicesIndex =
+          peerList.indexOfFirst { !it.isFavorite }.let { if (it < 0) peerList.size else it }
+
       // Iterate over peer sets to display them
       peerList.forEachIndexed { idx, peerSet ->
+        if (idx == servicesIndex) {
+          servicesSection(services, magicDNSSuffix, viewModel, leadingDivider = idx != 0)
+        }
         if (idx != 0) {
           item(key = "user_divider_${peerSet.id}") { Lists.ItemDivider() }
         }
@@ -873,6 +889,9 @@ fun PeerList(
           )
         }
       }
+      if (servicesIndex == peerList.size) {
+        servicesSection(services, magicDNSSuffix, viewModel, leadingDivider = peerList.isNotEmpty())
+      }
     }
   }
 }
@@ -884,6 +903,7 @@ fun DeviceDropdownMenu(
     netmap: Netmap.NetworkMap?,
 ) {
   val localClipboardManager = LocalClipboardManager.current
+  val context = LocalContext.current
   val favorites by viewModel.favorites.collectAsState()
   val isFavorite = favorites?.isFavoriteDevice(peer.StableID) == true
 
@@ -893,6 +913,30 @@ fun DeviceDropdownMenu(
   ) {
     netmap?.let { netMap ->
       if (!peer.isSelfNode(netMap)) {
+        peer.httpURL()?.let { url ->
+          DropdownMenuItem(
+              leadingIcon = {
+                Icon(painter = painterResource(R.drawable.link), contentDescription = null)
+              },
+              text = { Text(text = stringResource(R.string.open_in_browser)) },
+              onClick = {
+                viewModel.hidePeerDropdownMenu()
+                openExternalUri(context, url)
+              },
+          )
+        }
+        peer.sshTarget()?.let { target ->
+          DropdownMenuItem(
+              leadingIcon = {
+                Icon(painter = painterResource(R.drawable.computer), contentDescription = null)
+              },
+              text = { Text(text = stringResource(R.string.open_ssh_session)) },
+              onClick = {
+                viewModel.hidePeerDropdownMenu()
+                viewModel.requestSsh(target)
+              },
+          )
+        }
         DropdownMenuItem(
             leadingIcon = {
               Icon(
