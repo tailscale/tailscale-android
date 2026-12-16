@@ -29,6 +29,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -282,30 +284,12 @@ class MainActivity : ComponentActivity() {
             NavHost(
                 navController = navController,
                 startDestination = MainRoute,
-                enterTransition = {
-                  slideInHorizontally(
-                      animationSpec = tween(250, easing = LinearOutSlowInEasing),
-                      initialOffsetX = { it },
-                  ) + fadeIn(animationSpec = tween(500, easing = LinearOutSlowInEasing))
-                },
-                exitTransition = {
-                  slideOutHorizontally(
-                      animationSpec = tween(250, easing = LinearOutSlowInEasing),
-                      targetOffsetX = { -it },
-                  ) + fadeOut(animationSpec = tween(500, easing = LinearOutSlowInEasing))
-                },
-                popEnterTransition = {
-                  slideInHorizontally(
-                      animationSpec = tween(250, easing = LinearOutSlowInEasing),
-                      initialOffsetX = { -it },
-                  ) + fadeIn(animationSpec = tween(500, easing = LinearOutSlowInEasing))
-                },
-                popExitTransition = {
-                  slideOutHorizontally(
-                      animationSpec = tween(250, easing = LinearOutSlowInEasing),
-                      targetOffsetX = { it },
-                  ) + fadeOut(animationSpec = tween(500, easing = LinearOutSlowInEasing))
-                },
+                enterTransition = { slideAndFadeIn(fromRight = true) },
+                exitTransition = { slideAndFadeOut(toRight = false) },
+                popEnterTransition = { slideAndFadeIn(fromRight = false) },
+                popExitTransition = { slideAndFadeOut(toRight = true) },
+                predictivePopEnterTransition = { slideAndFadeIn(fromRight = false) },
+                predictivePopExitTransition = { slideAndFadeOut(toRight = true) },
             ) {
               val mainViewNav =
                   MainViewNavigation(
@@ -401,6 +385,18 @@ class MainActivity : ComponentActivity() {
     // Once we see a loginFinished event, clear the QR code which will dismiss the QR dialog.
     lifecycleScope.launch { Notifier.loginFinished.collect { _ -> loginQRCode.set(null) } }
   }
+
+  private fun slideAndFadeIn(fromRight: Boolean): EnterTransition =
+      slideInHorizontally(
+          animationSpec = tween(250, easing = LinearOutSlowInEasing),
+          initialOffsetX = { width -> if (fromRight) width else -width },
+      ) + fadeIn(animationSpec = tween(500, easing = LinearOutSlowInEasing))
+
+  private fun slideAndFadeOut(toRight: Boolean): ExitTransition =
+      slideOutHorizontally(
+          animationSpec = tween(250, easing = LinearOutSlowInEasing),
+          targetOffsetX = { width -> if (toRight) width else -width },
+      ) + fadeOut(animationSpec = tween(500, easing = LinearOutSlowInEasing))
 
   private fun showOtherVPNConflictDialog() {
     AlertDialog.Builder(this)
