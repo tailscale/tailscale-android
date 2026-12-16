@@ -41,9 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
@@ -199,7 +197,7 @@ class MainActivity : ComponentActivity() {
 
               lifecycleScope.launch(Dispatchers.IO) {
                 try {
-                  // Wake any waiting transfer first, so a prefs failure below can't strand it.
+                  // Publish the folder and release waiting transfers before saving the preference.
                   ShareFileHelper.setUri(uri.toString())
                   App.get().taildropDirectoryStore.save(uri)
                 } catch (e: Exception) {
@@ -207,46 +205,31 @@ class MainActivity : ComponentActivity() {
                 }
               }
             } else {
-              TSLog.d(
-                  "MainActivity",
-                  "Write access not granted for $uri. Falling back to internal storage.",
-              )
-              // Don't save directory URI and fall back to internal storage.
+              TSLog.w("MainActivity", "Write access not granted for $uri")
+              ShareFileHelper.cancelDirectoryRequest()
             }
           } else {
-            TSLog.d(
-                "MainActivity",
-                "Taildrop directory not saved. Will fall back to internal storage.",
-            )
-            // Fall back to internal storage.
+            ShareFileHelper.cancelDirectoryRequest()
           }
         }
 
     appViewModel.directoryPickerLauncher = directoryPickerLauncher
 
     setContent {
-      var showDialog by remember { mutableStateOf(false) }
+      val showDialog by ShareFileHelper.taildropDirectoryPending.collectAsState(initial = false)
       val loginQRDataSource = remember { LoginQRDataSourceImpl() }
-
-      LaunchedEffect(Unit) { appViewModel.triggerDirectoryPicker.collect { showDialog = true } }
 
       if (showDialog) {
         AppTheme {
           AlertDialog(
-              onDismissRequest = {
-                showDialog = false
-                appViewModel.directoryPickerLauncher?.launch(null)
-              },
+              onDismissRequest = ShareFileHelper::cancelDirectoryRequest,
               title = {
                 Text(text = stringResource(id = R.string.taildrop_directory_picker_title))
               },
               text = { TaildropDirectoryPickerPrompt() },
               confirmButton = {
                 PrimaryActionButton(
-                    onClick = {
-                      showDialog = false
-                      appViewModel.directoryPickerLauncher?.launch(null)
-                    },
+                    onClick = { appViewModel.directoryPickerLauncher?.launch(null) },
                 ) {
                   Text(text = stringResource(id = R.string.taildrop_directory_picker_button))
                 }

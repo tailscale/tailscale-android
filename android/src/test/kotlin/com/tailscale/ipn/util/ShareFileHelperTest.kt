@@ -12,10 +12,9 @@ import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.concurrent.thread
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -31,10 +30,8 @@ class ShareFileHelperTest {
   private val internalDir = "/data/user/0/com.tailscale.ipn/files"
   private val pickedDir = "content://com.android.externalstorage.documents/tree/primary%3ADownload"
 
-  // A transfer that arrives before a folder is picked blocks until setUri. It must resume against
-  // the picked folder: setUri has to publish the root before waking it, or the transfer can run
-  // first and write to the filesDir fallback.
-  @OptIn(ExperimentalCoroutinesApi::class)
+  // A transfer that arrives before a folder is picked waits for setUri.
+  // Publish the selected URI before waking it so it can open the destination file.
   @Test(timeout = 10_000)
   fun transferWaitingForDirectoryUsesPickedDirectory() {
     val file = File.createTempFile("taildrop", ".partial").apply { deleteOnExit() }
@@ -57,8 +54,6 @@ class ShareFileHelperTest {
     // State after App.startLibtailscale on a fresh install: no SAF dir, root is filesDir.
     setStatic(ShareFileHelper::class.java, "appContext", ctx)
     setStatic(ShareFileHelper::class.java, "savedUri", internalDir)
-    setStatic(ShareFileHelper::class.java, "scope", CoroutineScope(Dispatchers.Default))
-    ShareFileHelper.taildropPrompt.resetReplayCache()
 
     // Static mocks are thread-local, so the transfer runs here and the picker on another thread.
     val logs = mockStatic(Log::class.java)
@@ -76,10 +71,13 @@ class ShareFileHelperTest {
 
       var rootAtWake: Any? = null
       val picker = thread {
-        runBlocking { withTimeout(5_000) { ShareFileHelper.observeTaildropPrompt().first() } }
+        runBlocking {
+          withTimeout(5_000.milliseconds) { ShareFileHelper.taildropDirectoryPending.first { it } }
+        }
         // Completion handlers run synchronously inside complete(), so this sees the root exactly
         // when the transfer is released. Waking first loses the race on a busy scheduler.
-        (getStatic(ShareFileHelper::class.java, "directoryReady") as Job).invokeOnCompletion {
+        val pending = getStatic(ShareFileHelper::class.java, "directoryReady") as StateFlow<*>
+        (pending.value as Job).invokeOnCompletion {
           rootAtWake = getStatic(ShareFileHelper::class.java, "savedUri")
         }
         // What MainActivity's directoryPickerLauncher callback does once the user picks a folder.
