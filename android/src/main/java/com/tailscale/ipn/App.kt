@@ -252,7 +252,7 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
    */
   fun startLibtailscale(directFileRoot: String, hardwareAttestation: Boolean) {
     app = Libtailscale.start(this.filesDir.absolutePath, directFileRoot, hardwareAttestation, this)
-    ShareFileHelper.init(this, app, directFileRoot, applicationScope)
+    ShareFileHelper.init(this, directFileRoot)
     Notifier.setApp(app)
     Notifier.start(applicationScope)
   }
@@ -261,10 +261,7 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
     appViewModel =
         ViewModelProvider(
             this,
-            AppViewModelFactory(
-                this,
-                ShareFileHelper.observeTaildropPrompt(),
-            ),
+            AppViewModelFactory(this),
         )[AppViewModel::class.java]
   }
 

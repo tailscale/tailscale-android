@@ -8,27 +8,17 @@ import android.net.Uri
 import android.net.VpnService
 import android.util.Log
 import androidx.activity.result.ActivityResultLauncher
-import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewModelScope
-import com.tailscale.ipn.App
-import com.tailscale.ipn.util.ShareFileHelper
-import com.tailscale.ipn.util.TSLog
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 
-class AppViewModelFactory(val application: Application, private val taildropPrompt: Flow<Unit>) :
-    ViewModelProvider.Factory {
+class AppViewModelFactory(val application: Application) : ViewModelProvider.Factory {
   @Suppress("UNCHECKED_CAST")
   override fun <T : ViewModel> create(modelClass: Class<T>): T {
     if (modelClass.isAssignableFrom(AppViewModel::class.java)) {
-      return AppViewModel(application, taildropPrompt) as T
+      return AppViewModel(application) as T
     }
     throw IllegalArgumentException("Unknown ViewModel class")
   }
@@ -42,8 +32,7 @@ class AppViewModelFactory(val application: Application, private val taildropProm
 // - Track VPN preparation state (e.g., whether permission has been granted) and activity state
 // - Monitor incoming Taildrop file transfers
 // - Coordinate prompts for Taildrop directory selection if not yet configured
-class AppViewModel(application: Application, private val taildropPrompt: Flow<Unit>) :
-    AndroidViewModel(application) {
+class AppViewModel(application: Application) : AndroidViewModel(application) {
   // Whether the VPN is prepared. This is set to true if the VPN application is already prepared, or
   // if the user has previously consented to the VPN application. This is used to determine whether
   // a VPN permission launcher needs to be shown.
@@ -55,26 +44,10 @@ class AppViewModel(application: Application, private val taildropPrompt: Flow<Un
   val vpnActive: StateFlow<Boolean> = _vpnActive
   // Select Taildrop directory
   var directoryPickerLauncher: ActivityResultLauncher<Uri?>? = null
-  private val _triggerDirectoryPicker = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-  val triggerDirectoryPicker: SharedFlow<Unit> = _triggerDirectoryPicker
   val TAG = "AppViewModel"
 
   init {
-    observeIncomingTaildrop()
     prepareVpn()
-  }
-
-  private fun observeIncomingTaildrop() {
-    viewModelScope.launch {
-      taildropPrompt.collect {
-        TSLog.d(TAG, "Taildrop event received, checking directory")
-        checkIfTaildropDirectorySelected()
-      }
-    }
-  }
-
-  fun requestDirectoryPicker() {
-    _triggerDirectoryPicker.tryEmit(Unit)
   }
 
   private fun prepareVpn() {
@@ -88,25 +61,6 @@ class AppViewModel(application: Application, private val taildropPrompt: Flow<Un
         setVpnPrepared(true)
         Log.d(TAG, "VpnService.prepare returned null intent, VPN is already prepared")
       }
-    }
-  }
-
-  fun checkIfTaildropDirectorySelected() {
-    val app = App.get()
-    val storedUri = app.getStoredDirectoryUri()
-    if (ShareFileHelper.hasValidTaildropDir()) {
-      return
-    }
-
-    val documentFile = storedUri?.let { DocumentFile.fromTreeUri(app, it) }
-    if (documentFile == null || !documentFile.exists() || !documentFile.canWrite()) {
-      TSLog.d(
-          "MainViewModel",
-          "Stored directory URI is invalid or inaccessible; launching directory picker.",
-      )
-      viewModelScope.launch { requestDirectoryPicker() }
-    } else {
-      TSLog.d("MainViewModel", "Using stored directory URI: $storedUri")
     }
   }
 
