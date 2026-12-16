@@ -261,23 +261,20 @@ private fun IconForTransfer(
         )
         return
       }
-      // Show a thumbnail for single image shares.
-      getType(only.uri)?.let {
-        if (it.startsWith("image/")) {
-          AsyncImage(
-              model = only.uri,
-              contentDescription = "one file",
-              modifier = Modifier.size(40.dp),
-          )
-          return
-        }
-
-        Icon(
-            painter = painterResource(R.drawable.single_file),
-            contentDescription = "files",
+      val uri = only.uri
+      if (uri != null && getType(uri)?.startsWith("image/") == true) {
+        AsyncImage(
+            model = uri,
+            contentDescription = "one file",
             modifier = Modifier.size(40.dp),
         )
+        return
       }
+      Icon(
+          painter = painterResource(R.drawable.single_file),
+          contentDescription = "files",
+          modifier = Modifier.size(40.dp),
+      )
     }
     else ->
         Icon(
@@ -349,9 +346,11 @@ private fun TaildropPreview() {
           Hostinfo = Tailcfg.Hostinfo(OS = "macOS"),
       )
   val outgoingFile =
-      Ipn.OutgoingFile(Name = "thing", DeclaredSize = 100L).apply {
-        uri = "content://example.test/shared/file.txt".toUri()
-      }
+      Ipn.OutgoingFile(
+          Name = "thing",
+          DeclaredSize = 100L,
+          uri = "content://example.test/shared/file.txt".toUri(),
+      )
   AppTheme {
     TaildropScreen(
         state =

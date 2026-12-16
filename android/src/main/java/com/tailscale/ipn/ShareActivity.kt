@@ -142,7 +142,7 @@ class ShareActivity : ComponentActivity() {
                 if (cursor.moveToFirst()) {
                   val name: String = cursor.getString(nameCol) ?: generateFallbackName(uri)
                   val size: Long = cursor.getLong(sizeCol)
-                  Ipn.OutgoingFile(Name = name, DeclaredSize = size).apply { this.uri = uri }
+                  Ipn.OutgoingFile(Name = name, DeclaredSize = size, uri = uri)
                 } else {
                   TSLog.e(TAG, "Cursor is empty for URI: $uri")
                   null
@@ -171,10 +171,12 @@ class ShareActivity : ComponentActivity() {
 
     return try {
       val file = InlineShare.writeToCache(applicationContext, kind, text)
-      Ipn.OutgoingFile(Name = file.name, DeclaredSize = file.length()).apply {
-        this.uri = Uri.fromFile(file)
-        this.inlineShare = InlineShare(kind = kind, content = text)
-      }
+      Ipn.OutgoingFile(
+          Name = file.name,
+          DeclaredSize = file.length(),
+          uri = Uri.fromFile(file),
+          inlineShare = InlineShare(kind = kind, content = text),
+      )
     } catch (e: Exception) {
       TSLog.e(TAG, "Failed to write inline share: $e")
       null
