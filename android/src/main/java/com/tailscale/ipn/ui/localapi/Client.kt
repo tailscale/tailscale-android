@@ -175,8 +175,9 @@ class Client(
     try {
       parts.addAll(
           files.map { file ->
+            val uri = file.uri ?: throw Exception("No URI for ${file.Name}")
             val stream =
-                context.contentResolver.openInputStream(file.uri)
+                context.contentResolver.openInputStream(uri)
                     ?: throw Exception("Error opening file stream")
 
             val part = FilePart()

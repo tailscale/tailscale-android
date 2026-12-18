@@ -211,16 +211,13 @@ class Ipn {
       var FinalPath: String? = null,
       val Finished: Boolean = false,
       val Succeeded: Boolean = false,
+      // Client-only and left out of the wire format, but in the constructor so they're part of
+      // equals(): a new share matching the old Name/size must not conflate away in a StateFlow.
+      @Transient val uri: Uri? = null,
+      @Transient val inlineShare: InlineShare? = null,
   ) {
-    @Transient lateinit var uri: Uri // only used on client
-    @Transient var inlineShare: InlineShare? = null
-
-    fun prepare(peerId: StableNodeID): OutgoingFile {
-      val f = copy(ID = UUID.randomUUID().toString(), PeerID = peerId)
-      f.uri = uri
-      f.inlineShare = inlineShare
-      return f
-    }
+    fun prepare(peerId: StableNodeID): OutgoingFile =
+        copy(ID = UUID.randomUUID().toString(), PeerID = peerId)
   }
 
   @Serializable data class FileTarget(var Node: Tailcfg.Node, var PeerAPIURL: String)
