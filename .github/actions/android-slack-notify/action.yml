@@ -2,6 +2,10 @@ name: android-slack-notify
 description: Post Android test results to Slack, with the failed cases' recordings and the job logs up front
 
 inputs:
+  check:
+    description: Slug of this workflow's check in message.jq's checks table, needed when the workflow has more than one
+    required: false
+    default: ""
   webhook:
     description: Slack incoming webhook URL. Nothing is posted when it's empty
     required: false
@@ -45,6 +49,7 @@ runs:
         RESULT: ${{ inputs.result }}
         TIMEOUT: ${{ inputs.timeout-minutes }}
         COMBINE: ${{ inputs.combine }}
+        CHECK: ${{ inputs.check }}
       with:
         github-token: ${{ inputs.github-token }}
         retries: 2
