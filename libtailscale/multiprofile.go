@@ -364,7 +364,10 @@ func taildropDirName(id ipn.ProfileID) string {
 // selections separate for each primary and retains unavailable members' claims.
 func (m *androidProfiles) composeApp(ctx, lifetime context.Context) (profileNet, error) {
 	lb := m.b.backend
-	return tsnet.NewAppProfileNetwork(ctx, lifetime, lb, m.b.sys, tsnet.AppProfileOptions{ConfigureBackend: m.configureProfile})
+	return tsnet.NewAppProfileNetwork(ctx, lifetime, lb, m.b.sys, tsnet.AppProfileOptions{
+		ConfigureBackend: m.configureProfile,
+		Logf:             secondaryTransportLogger(log.Printf),
+	})
 }
 
 func (m *androidProfiles) run() {
