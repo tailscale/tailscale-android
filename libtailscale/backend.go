@@ -112,9 +112,12 @@ type backend struct {
 	// when no nameservers are provided by Tailscale.
 	avoidEmptyDNS bool
 
-	appCtx             AppContext
-	experimentalMode   bool
-	experimentalRebind func()
+	appCtx           AppContext
+	experimentalMode bool
+	// These callbacks report whether a live composition refreshed the primary.
+	// False retains primary-only handling while the composition is unavailable.
+	experimentalRebind         func() bool
+	experimentalNetworkChanged func() bool
 	// experimentalEvent, if set, records VPN service and network transitions.
 	experimentalEvent func(kind, msg string, err error)
 	// tunGeneration counts VPN interfaces established by updateTUN.
@@ -158,6 +161,19 @@ func (b *backend) applyAndroidNetworkChange(change networkState) {
 
 	netmon.UpdateLastKnownDefaultGateway(change.gateway)
 	b.NetworkChanged(change.ifname)
+}
+
+// rebindTransports gives the composition sole ownership of the primary rebind
+// when it exists. During restoration (or in an ordinary build), only the
+// primary backend is available.
+func (b *backend) rebindTransports() {
+	if b.experimentalRebind != nil && b.experimentalRebind() {
+		return
+	}
+	b.backend.DebugRebind()
+	if b.experimentalMode {
+		b.backend.DebugReSTUN()
+	}
 }
 
 type settingsFunc func(*router.Config, *dns.OSConfig) error
@@ -320,10 +336,7 @@ func (a *App) runBackend(ctx context.Context, hardwareAttestation bool) error {
 			// As a temporary fix, we rebind and protect the magicsock.Conn on connect
 			// which restores connectivity.
 			// See https://github.com/tailscale/corp/issues/13814
-			b.backend.DebugRebind()
-			if b.experimentalRebind != nil {
-				b.experimentalRebind()
-			}
+			b.rebindTransports()
 			if b.experimentalEvent != nil {
 				b.experimentalEvent("vpn", "VPN service started; transports rebound", nil)
 			}
@@ -358,10 +371,7 @@ func (a *App) runBackend(ctx context.Context, hardwareAttestation bool) error {
 			if lastAndroidNetworkHandle != 0 &&
 				lastAndroidNetworkHandle != change.networkHandle &&
 				lastAndroidIfname == change.ifname && change.ifname != "" {
-				b.backend.DebugRebind()
-				if b.experimentalRebind != nil {
-					b.experimentalRebind()
-				}
+				b.rebindTransports()
 				if b.experimentalEvent != nil {
 					b.experimentalEvent("network", "Replacement network on the same interface; transports rebound", nil)
 				}

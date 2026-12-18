@@ -80,7 +80,8 @@ type profileNet interface {
 	SetPreferred(ipn.ProfileID) error
 	Connect(context.Context, ipn.ProfileID) error
 	Disconnect(ipn.ProfileID) error
-	Rebind()
+	Rebind() bool
+	NotifyNetworkChange() bool
 	Close() error
 }
 
@@ -220,13 +221,17 @@ func initializeExperimental(b *backend, ns *netstack.Impl, d *tsdial.Dialer) {
 	m.diag.info("mode", "", "Started with simultaneous tailnets enabled")
 	b.experimentalEvent = m.platformEvent
 	b.experimentalWake = m.poke
-	b.experimentalRebind = func() {
+	b.experimentalRebind = func() bool {
 		m.mu.Lock()
 		n := m.network
 		m.mu.Unlock()
-		if n != nil {
-			n.Rebind()
-		}
+		return n != nil && n.Rebind()
+	}
+	b.experimentalNetworkChanged = func() bool {
+		m.mu.Lock()
+		n := m.network
+		m.mu.Unlock()
+		return n != nil && n.NotifyNetworkChange()
 	}
 	if ext, ok := ipnlocal.GetExt[*taildrop.Extension](b.backend); ok {
 		ext.SetProfileFileOps(func(p ipn.LoginProfileView) taildrop.FileOps {

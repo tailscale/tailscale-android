@@ -11,6 +11,15 @@ import (
 
 func TestAppliedNetworkDNSConfig(t *testing.T) {
 	b := new(backend)
+	var notified []networkState
+	b.experimentalNetworkChanged = func() bool {
+		// Notification follows publication, so secondary monitors observe the
+		// same applied route/DNS state as the primary, including loss of network.
+		b.androidNetworkMu.RLock()
+		notified = append(notified, b.androidNetwork)
+		b.androidNetworkMu.RUnlock()
+		return true
+	}
 	t.Cleanup(func() {
 		netmon.UpdateLastKnownDefaultRouteInterface("")
 	})
@@ -39,5 +48,20 @@ func TestAppliedNetworkDNSConfig(t *testing.T) {
 	b.applyAndroidNetworkChange(second)
 	if got := b.getPlatformDNSConfig(); got != second.dnsConfig {
 		t.Fatalf("replacement DNS config = %q, want %q", got, second.dnsConfig)
+	}
+	if len(notified) != 3 || notified[0] != first || notified[1].networkHandle != 0 || notified[2] != second {
+		t.Fatalf("composition notifications = %+v; want Wi-Fi, offline, LTE", notified)
+	}
+}
+
+// A composed rebind already includes the primary. A backend without its own
+// engine also proves the primary-only fallback was not called a second time.
+func TestCompositionOwnsPrimaryRebind(t *testing.T) {
+	b := new(backend)
+	calls := 0
+	b.experimentalRebind = func() bool { calls++; return true }
+	b.rebindTransports()
+	if calls != 1 {
+		t.Fatalf("composition rebound %d times, want 1", calls)
 	}
 }

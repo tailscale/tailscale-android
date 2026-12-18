@@ -269,6 +269,11 @@ func (b *backend) NetworkChanged(ifname string) {
 
 	// Set the interface name and alert the monitor.
 	netmon.UpdateLastKnownDefaultRouteInterface(ifname)
+	// The composition includes the borrowed primary. Do not wake it twice;
+	// another forced event can otherwise queue behind the monitor's debounce.
+	if b.experimentalNetworkChanged != nil && b.experimentalNetworkChanged() {
+		return
+	}
 	if b.netMon != nil {
 		b.netMon.InjectEvent()
 	} else {

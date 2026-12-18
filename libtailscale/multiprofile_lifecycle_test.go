@@ -109,7 +109,8 @@ func (n *fakeNet) BeginLogin(string) (*tsnet.ProfileOnboarding, error) {
 func (n *fakeNet) DismissOnboarding(ipn.ProfileID)  {}
 func (n *fakeNet) SetPreferred(ipn.ProfileID) error { return nil }
 func (n *fakeNet) Disconnect(ipn.ProfileID) error   { return nil }
-func (n *fakeNet) Rebind()                          {}
+func (n *fakeNet) Rebind() bool                     { return true }
+func (n *fakeNet) NotifyNetworkChange() bool        { return true }
 func (n *fakeNet) Close() error {
 	if n.closeGate != nil {
 		<-n.closeGate
