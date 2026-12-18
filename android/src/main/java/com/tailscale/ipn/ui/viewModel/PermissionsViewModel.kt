@@ -4,19 +4,21 @@
 package com.tailscale.ipn.ui.viewModel
 
 import androidx.lifecycle.ViewModel
-import com.tailscale.ipn.TaildropDirectoryStore
-import com.tailscale.ipn.util.TSLog
-import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.lifecycle.ViewModelProvider
+import com.tailscale.ipn.ui.dataSource.TaildropDirectoryDataSource
 import kotlinx.coroutines.flow.StateFlow
 
-class PermissionsViewModel : ViewModel() {
-  private val _currentDir =
-      MutableStateFlow<String?>(TaildropDirectoryStore.loadSavedDir()?.toString())
-  val currentDir: StateFlow<String?> = _currentDir
-
-  fun refreshCurrentDir() {
-    val newUri = TaildropDirectoryStore.loadSavedDir()?.toString()
-    TSLog.d("PermissionsViewModel", "refreshCurrentDir: $newUri")
-    _currentDir.value = newUri
+class PermissionsViewModelFactory(private val dataSource: TaildropDirectoryDataSource) :
+    ViewModelProvider.Factory {
+  @Suppress("UNCHECKED_CAST")
+  override fun <T : ViewModel> create(modelClass: Class<T>): T {
+    if (modelClass.isAssignableFrom(PermissionsViewModel::class.java)) {
+      return PermissionsViewModel(dataSource) as T
+    }
+    throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
   }
+}
+
+class PermissionsViewModel(dataSource: TaildropDirectoryDataSource) : ViewModel() {
+  val currentDir: StateFlow<String?> = dataSource.currentDir
 }

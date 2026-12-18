@@ -20,7 +20,6 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
-import androidx.core.net.toUri
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -65,8 +64,6 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
     const val FILE_CHANNEL_ID = "tailscale-files"
     const val KEY_EXPIRY_CHANNEL_ID = "tailscale-key-expiry"
     const val KEY_EXPIRY_NOTIFICATION_ID = 3
-    // Key to store the SAF URI in EncryptedSharedPreferences.
-    private const val PREF_KEY_SAF_URI = "saf_directory_uri"
     private const val TAG = "App"
     private val interfaceJson = Json { encodeDefaults = true }
     private lateinit var appInstance: App
@@ -92,6 +89,10 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
   private val appViewModelStore: ViewModelStore by lazy { ViewModelStore() }
   var healthNotifier: HealthNotifier? = null
   lateinit var favoritesManager: FavoritesManager
+
+  val taildropDirectoryStore: TaildropDirectoryStore by lazy {
+    TaildropDirectoryStore(getEncryptedPrefs())
+  }
 
   override fun getInstallSource(): String = AppSourceChecker.getInstallSource(this)
 
@@ -319,10 +320,7 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
     )
   }
 
-  fun getStoredDirectoryUri(): Uri? {
-    val uriString = getEncryptedPrefs().getString(PREF_KEY_SAF_URI, null)
-    return uriString?.toUri()
-  }
+  fun getStoredDirectoryUri(): Uri? = taildropDirectoryStore.persisted()
 
   /*
    * setAbleToStartVPN remembers whether or not we're able to start the VPN

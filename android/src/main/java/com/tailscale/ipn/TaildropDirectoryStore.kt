@@ -3,32 +3,39 @@
 
 package com.tailscale.ipn
 
+import android.content.SharedPreferences
 import android.net.Uri
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import com.tailscale.ipn.util.TSLog
 import java.io.IOException
 import java.security.GeneralSecurityException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
-object TaildropDirectoryStore {
+class TaildropDirectoryStore(private val prefs: SharedPreferences) {
   // Key to store the SAF URI in EncryptedSharedPreferences.
-  val PREF_KEY_SAF_URI = "saf_directory_uri"
+  private val PREF_KEY_SAF_URI = "saf_directory_uri"
+
+  private val _currentDir = MutableStateFlow(persisted()?.toString())
+  val currentDir: StateFlow<String?> = _currentDir
 
   @Throws(IOException::class, GeneralSecurityException::class)
-  fun saveFileDirectory(directoryUri: Uri) {
-    val prefs = App.get().getEncryptedPrefs()
-    prefs.edit().putString(PREF_KEY_SAF_URI, directoryUri.toString()).commit()
+  fun save(directoryUri: Uri) {
+    prefs.edit(commit = true) { putString(PREF_KEY_SAF_URI, directoryUri.toString()) }
+    _currentDir.value = directoryUri.toString()
   }
 
   @Throws(IOException::class, GeneralSecurityException::class)
-  fun loadSavedDir(): Uri? {
-    val prefs = App.get().getEncryptedPrefs()
+  fun persisted(): Uri? {
     val uriString = prefs.getString(PREF_KEY_SAF_URI, null) ?: return null
 
     return try {
-      Uri.parse(uriString)
+      uriString.toUri()
     } catch (e: Exception) {
-      // Malformed URI in prefs ‑‑ log and wipe the bad value
-      TSLog.w("MainActivity", "loadSavedDir: invalid URI in prefs: $uriString; clearing")
-      prefs.edit().remove(PREF_KEY_SAF_URI).apply()
+      // Malformed URI in prefs — log and wipe the bad value
+      TSLog.w("TaildropDirectoryStore", "persisted: invalid URI in prefs: $uriString; clearing")
+      prefs.edit { remove(PREF_KEY_SAF_URI) }
       null
     }
   }
