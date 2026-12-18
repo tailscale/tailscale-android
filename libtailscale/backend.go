@@ -120,8 +120,9 @@ type backend struct {
 	androidNetwork   networkState
 }
 
-func (b *backend) applyAndroidNetworkChange(change networkState) {
+func (b *backend) applyAndroidNetworkChange(change networkState) (dnsChanged bool) {
 	b.androidNetworkMu.Lock()
+	old := b.androidNetwork
 	if change.networkHandle == 0 {
 		// Keep the last DNS servers while offline; the new network will replace
 		// them when its LinkProperties arrive.
@@ -132,6 +133,7 @@ func (b *backend) applyAndroidNetworkChange(change networkState) {
 
 	netmon.UpdateLastKnownDefaultGateway(change.gateway)
 	b.NetworkChanged(change.ifname)
+	return change.dnsConfig != old.dnsConfig
 }
 
 type settingsFunc func(*router.Config, *dns.OSConfig) error
@@ -300,7 +302,7 @@ func (a *App) runBackend(ctx context.Context, hardwareAttestation bool) error {
 			}
 		case <-networkStates.pending:
 			change := networkStates.peek()
-			b.applyAndroidNetworkChange(change)
+			dnsChanged := b.applyAndroidNetworkChange(change)
 			if change.networkHandle == 0 {
 				// Keep the last physical network identity so a replacement using
 				// the same interface name still gets a fresh socket binding.
@@ -316,9 +318,11 @@ func (a *App) runBackend(ctx context.Context, hardwareAttestation bool) error {
 			// A DNS-only LinkProperties change might not produce a major netmon
 			// event. Recompile and reconfigure outside this loop because
 			// ReconfigureVPN sends a config back to the loop.
-			select {
-			case dnsRefresh <- struct{}{}:
-			default:
+			if dnsChanged {
+				select {
+				case dnsRefresh <- struct{}{}:
+				default:
+				}
 			}
 		}
 	}
