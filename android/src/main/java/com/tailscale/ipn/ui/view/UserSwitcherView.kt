@@ -99,7 +99,7 @@ fun UserSwitcherView(
         nextUserId = profile.ID
         userSwitcherViewModel.switchProfile(profile) { result ->
           if (result.isFailure) {
-            userSwitcherViewModel.showErrorDialog(ErrorDialogType.LOGOUT_FAILED)
+            userSwitcherViewModel.showErrorDialog(ErrorDialogType.SWITCH_USER_FAILED)
             nextUserId = null
           } else {
             userSwitcherNav.onNavigateHome()

@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
@@ -26,6 +27,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
@@ -40,6 +45,8 @@ fun Avatar(
     isTv: Boolean,
     action: (() -> Unit)? = null,
     isFocusable: Boolean = false,
+    decorative: Boolean = false,
+    actionDescription: String? = null,
 ) {
   val isFocused = remember { mutableStateOf(false) }
   val focusManager = LocalFocusManager.current
@@ -51,6 +58,15 @@ fun Avatar(
       modifier =
           Modifier.conditional(isTv, { padding(4.dp) })
               .conditional(
+                  actionDescription != null && !decorative,
+                  {
+                    sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics {
+                      contentDescription = actionDescription!!
+                      role = Role.Button
+                    }
+                  },
+              )
+              .conditional(
                   isTv && isFocusable,
                   {
                     size((size * 1.5f).dp) // Focusable area is larger than the avatar
@@ -61,13 +77,21 @@ fun Avatar(
                   if (isFocused.value) MaterialTheme.colorScheme.surface else Color.Transparent,
               )
               .onFocusChanged { focusState -> isFocused.value = focusState.isFocused }
-              .focusable() // Make this outer Box focusable (after onFocusChanged)
-              .clickable(
-                  interactionSource = remember { MutableInteractionSource() },
-                  indication = ripple(bounded = true), // Apply ripple effect inside circular bounds
-                  onClick = {
-                    action?.invoke()
-                    focusManager.clearFocus() // Clear focus after clicking the avatar
+              .conditional(
+                  !decorative,
+                  {
+                    focusable()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication =
+                                ripple(
+                                    bounded = true
+                                ), // Apply ripple effect inside circular bounds
+                            onClick = {
+                              action?.invoke()
+                              focusManager.clearFocus() // Clear focus after clicking the avatar
+                            },
+                        )
                   },
               ),
   ) {
@@ -80,7 +104,9 @@ fun Avatar(
       if (!isIconLoaded.value) {
         Icon(
             imageVector = Icons.Default.Person,
-            contentDescription = stringResource(R.string.settings_title),
+            contentDescription =
+                if (decorative || actionDescription != null) null
+                else stringResource(R.string.settings_title),
             modifier =
                 Modifier.conditional(
                         isTv,

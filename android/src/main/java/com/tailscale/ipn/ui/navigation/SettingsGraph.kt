@@ -10,6 +10,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.navigation
+import com.tailscale.ipn.BuildConfig
 import com.tailscale.ipn.ui.dataSource.DNSSettingsDataSourceImpl
 import com.tailscale.ipn.ui.dataSource.LoginActionsDataSourceImpl
 import com.tailscale.ipn.ui.dataSource.SettingsDataSourceImpl
@@ -30,6 +31,7 @@ import com.tailscale.ipn.ui.view.SplitTunnelAppPickerView
 import com.tailscale.ipn.ui.view.SubnetRoutingView
 import com.tailscale.ipn.ui.view.TaildropDirView
 import com.tailscale.ipn.ui.view.TailnetLockSetupView
+import com.tailscale.ipn.ui.view.TailnetsView
 import com.tailscale.ipn.ui.view.UserSwitcherView
 import com.tailscale.ipn.ui.viewModel.AppViewModel
 import com.tailscale.ipn.ui.viewModel.CustomLoginNav
@@ -88,6 +90,7 @@ fun NavGraphBuilder.settingsGraph(
           onNavigateToMDMSettings = { navController.navigate(MDMSettingsRoute) },
           onNavigateToManagedBy = { navController.navigate(ManagedByRoute) },
           onNavigateToUserSwitcher = { navController.navigate(UserSwitcherRoute) },
+          onNavigateToTailnets = { navController.navigate(TailnetsRoute) },
           onNavigateToPermissions = { navController.navigate(PermissionsRoute) },
           onBackToSettings = navController.backTo<SettingsRoute>(),
           onNavigateBackHome = navController.backTo<MainRoute>(),
@@ -143,14 +146,29 @@ fun NavGraphBuilder.settingsGraph(
     composable<AboutRoute> { AboutView(navController.backTo<SettingsRoute>()) }
     composable<MDMSettingsRoute> { MDMSettingsDebugView(navController.backTo<SettingsRoute>()) }
     composable<ManagedByRoute> { ManagedByView(navController.backTo<SettingsRoute>()) }
-    composable<UserSwitcherRoute> {
-      val dataSource = remember { UserSwitcherDataSourceImpl() }
-      val loginActions = remember { LoginActionsDataSourceImpl() }
-      UserSwitcherView(
-          userSwitcherNav = userSwitcherNav,
-          dataSource = dataSource,
-          loginActions = loginActions,
+    composable<TailnetsRoute> {
+      TailnetsView(
+          onNavigateBack = { navController.popBackStack() },
+          onNavigateCustomControl = userSwitcherNav.onNavigateCustomControl,
+          onNavigateToAuthKey = userSwitcherNav.onNavigateToAuthKey,
       )
+    }
+    composable<UserSwitcherRoute> {
+      if (BuildConfig.EXPERIMENTAL_MULTI_PROFILE) {
+        TailnetsView(
+            onNavigateBack = { navController.popBackStack() },
+            onNavigateCustomControl = userSwitcherNav.onNavigateCustomControl,
+            onNavigateToAuthKey = userSwitcherNav.onNavigateToAuthKey,
+        )
+      } else {
+        val dataSource = remember { UserSwitcherDataSourceImpl() }
+        val loginActions = remember { LoginActionsDataSourceImpl() }
+        UserSwitcherView(
+            userSwitcherNav = userSwitcherNav,
+            dataSource = dataSource,
+            loginActions = loginActions,
+        )
+      }
     }
     composable<PermissionsRoute> {
       PermissionsView(

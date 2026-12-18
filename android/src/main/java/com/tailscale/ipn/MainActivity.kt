@@ -20,6 +20,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -49,8 +50,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -69,6 +72,7 @@ import com.tailscale.ipn.ui.navigation.MainRoute
 import com.tailscale.ipn.ui.navigation.PeerDetailsRoute
 import com.tailscale.ipn.ui.navigation.SearchRoute
 import com.tailscale.ipn.ui.navigation.SettingsRoute
+import com.tailscale.ipn.ui.navigation.TailnetsRoute
 import com.tailscale.ipn.ui.navigation.backTo
 import com.tailscale.ipn.ui.navigation.exitNodesGraph
 import com.tailscale.ipn.ui.navigation.settingsGraph
@@ -91,6 +95,8 @@ import com.tailscale.ipn.ui.viewModel.AppViewModel
 import com.tailscale.ipn.ui.viewModel.MainViewModel
 import com.tailscale.ipn.ui.viewModel.MainViewModelFactory
 import com.tailscale.ipn.ui.viewModel.PermissionsViewModel
+import com.tailscale.ipn.util.AppRestarter
+import com.tailscale.ipn.util.DebugSettings
 import com.tailscale.ipn.util.ShareFileHelper
 import com.tailscale.ipn.util.TSLog
 import kotlinx.coroutines.Dispatchers
@@ -101,6 +107,7 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
   private lateinit var navController: NavHostController
+  private var openTailnetsOnStart = false
   private lateinit var vpnPermissionLauncher: ActivityResultLauncher<Intent>
   private lateinit var appViewModel: AppViewModel
   private lateinit var viewModel: MainViewModel
@@ -133,6 +140,13 @@ class MainActivity : ComponentActivity() {
 
     // grab app to make sure it initializes
     App.get()
+    DebugSettings.load(this)
+    keepScreenOnWhileVisible()
+    if (BuildConfig.EXPERIMENTAL_MULTI_PROFILE) {
+      openTailnetsOnStart = intent.getBooleanExtra(AppRestarter.EXTRA_OPEN_TAILNETS, false)
+      // After a VPN mode restart, reconnect if the VPN was running before.
+      if (AppRestarter.consumeResumeVPN(this)) App.get().startVPN()
+    }
     appViewModel = (application as App).getAppScopedViewModel()
     viewModel =
         ViewModelProvider(this, MainViewModelFactory(appViewModel)).get(MainViewModel::class.java)
@@ -265,6 +279,10 @@ class MainActivity : ComponentActivity() {
       val introNotYetViewed = remember { isIntroScreenViewedSet() }
 
       LaunchedEffect(navController) {
+        if (openTailnetsOnStart) {
+          openTailnetsOnStart = false
+          navController.navigate(TailnetsRoute)
+        }
         val nav = DeepLinkNavigator(navController)
         deepLinkNavigator = nav
         pendingDeepLink?.let {
@@ -439,6 +457,13 @@ class MainActivity : ComponentActivity() {
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
+    if (
+        BuildConfig.EXPERIMENTAL_MULTI_PROFILE &&
+            intent.getBooleanExtra(AppRestarter.EXTRA_OPEN_TAILNETS, false) &&
+            this::navController.isInitialized
+    ) {
+      navController.navigate(TailnetsRoute) { launchSingleTop = true }
+    }
     if (intent.getBooleanExtra(START_AT_ROOT, false)) {
       if (this::navController.isInitialized) {
         val previousEntry = navController.previousBackStackEntry
@@ -510,6 +535,27 @@ class MainActivity : ComponentActivity() {
         startActivity(fallbackIntent)
       } catch (e: Exception) {
         TSLog.e(TAG, "Login: failed to open browser: $e")
+      }
+    }
+  }
+
+  // Debug-only: keeps the display on while this activity is visible, using the
+  // window flag described in the Android "Keep the screen on" guide. The flag is
+  // cleared when the setting is turned off or the activity stops, so it never
+  // holds a wake lock in the background. Release builds never enable it.
+  private fun keepScreenOnWhileVisible() {
+    if (!DebugSettings.supported) return
+    lifecycleScope.launch {
+      repeatOnLifecycle(Lifecycle.State.STARTED) {
+        try {
+          DebugSettings.keepScreenOn.collect { keep ->
+            if (keep) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+          }
+        } finally {
+          // Runs when the activity stops, as well as on destruction.
+          window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
       }
     }
   }
