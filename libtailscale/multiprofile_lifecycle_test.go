@@ -567,6 +567,16 @@ func TestMultiTUNDoneTracksPermanentClose(t *testing.T) {
 	}
 }
 
+func TestGatewayDeviceCountsPacketsWithByteResult(t *testing.T) {
+	d := newGatewayDevice(&profileFakeTUN{n: 64}, make(chan struct{}))
+	if n, err := d.Write([][]byte{make([]byte, 64)}, 0); n != 64 || err != nil {
+		t.Fatalf("native byte result changed: %d %v", n, err)
+	}
+	if d.written.Load() != 1 || d.dropped.Load() != 0 {
+		t.Fatalf("packet count: written=%d dropped=%d", d.written.Load(), d.dropped.Load())
+	}
+}
+
 // Retry refuses causes only the user can fix and otherwise resends the VPN
 // configuration, so Android re-establishes a missing interface.
 func TestRetry(t *testing.T) {

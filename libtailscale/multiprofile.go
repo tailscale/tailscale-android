@@ -671,7 +671,10 @@ func (d *gatewayDevice) Write(bufs [][]byte, offset int) (int, error) {
 		d.failingSince.CompareAndSwap(0, d.now().UnixNano())
 		return n, err
 	}
-	d.written.Add(uint64(n))
+	// Native Linux/Android TUNs return bytes; synthetic devices may return
+	// packets. With no error and a positive result the submitted batch was
+	// accepted. Keep packet counters independent of that return convention.
+	d.written.Add(uint64(len(bufs)))
 	d.failingSince.Store(0)
 	return n, nil
 }
