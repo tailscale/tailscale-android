@@ -64,6 +64,8 @@ class Tailcfg {
       var RoutableIPs: List<Prefix>? = null,
       var Services: List<Service>? = null,
       var Location: Location? = null,
+      // SSH host keys; non-empty when the node runs Tailscale SSH.
+      var sshHostKeys: List<String>? = null,
   )
 
   @Serializable

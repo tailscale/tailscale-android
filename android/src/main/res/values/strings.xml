@@ -407,6 +407,14 @@
     <string name="copy_magic_dns_address">Copy MagicDNS hostname</string>
     <string name="copy_ipv4_address">Copy IPv4</string>
     <string name="copy_ipv6_address">Copy IPv6</string>
+
+    <!-- Strings for Tailscale Services -->
+    <string name="services">PAM Services</string>
+    <string name="open_in_browser">Open in browser</string>
+    <string name="copy_service_ip_address">Copy IP address</string>
+    <string name="open_ssh_session">Open SSH session</string>
+    <string name="ssh_user_name">User name</string>
+    <string name="no_app_to_open_link">No installed app can open %1$s:// links</string>
     <!-- App shortcuts (launcher long-press, Tasker, Samsung Modes &amp; Routines) -->
     <string name="shortcut_connect_short">Connect</string>
     <string name="shortcut_connect_long">Connect to Tailscale</string>
