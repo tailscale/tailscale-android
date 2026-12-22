@@ -4,6 +4,7 @@
 package com.tailscale.ipn.ui.view
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.offset
@@ -46,13 +47,19 @@ enum class UserActionState {
 fun UserView(
     profile: IpnLocal.LoginProfile?,
     isTv: Boolean,
-    onClick: (() -> Unit)? = null,
     colors: ListItemColors = ListItemDefaults.colors(),
     actionState: UserActionState = UserActionState.NONE,
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
   Box {
-    var modifier: Modifier = Modifier
-    onClick?.let { modifier = modifier.clickable { it() } }
+    var modifier =
+        when {
+          onLongClick != null ->
+              Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
+          onClick != null -> Modifier.clickable(onClick = onClick)
+          else -> Modifier
+        }
     if (actionState == UserActionState.CURRENT) {
       modifier = modifier.semantics { selected = true }
     }
