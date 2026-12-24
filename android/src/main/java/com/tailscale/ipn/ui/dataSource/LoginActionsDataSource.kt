@@ -35,7 +35,7 @@ interface CustomControlURLLoginDataSource {
   )
 }
 
-class LoginActionsDataSourceImpl :
+class LoginActionsDataSourceImpl(private val addProfileForAuthKey: Boolean = false) :
     LoginActionsDataSource, AuthKeyLoginDataSource, CustomControlURLLoginDataSource {
   private val tag = "AndroidLoginActionsDataSource"
 
@@ -44,8 +44,17 @@ class LoginActionsDataSourceImpl :
       authKey: String,
       completionHandler: (Result<Unit>) -> Unit,
   ) {
-    val prefs = Ipn.MaskedPrefs().apply { WantRunning = true }
-    login(scope, prefs, authKey, completionHandler)
+    if (addProfileForAuthKey) {
+      // A QR credential belongs to a new account. Start with fresh profile preferences.
+      Client(scope).addProfile { result ->
+        result
+            .onSuccess { login(scope, null, authKey, completionHandler) }
+            .onFailure { completionHandler(Result.failure(it)) }
+      }
+    } else {
+      val prefs = Ipn.MaskedPrefs().apply { WantRunning = true }
+      login(scope, prefs, authKey, completionHandler)
+    }
   }
 
   override fun loginWithCustomControlURL(

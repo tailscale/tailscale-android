@@ -63,8 +63,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable private data object NotificationsRoute
 
-@Serializable private data object LoginWithAuthKeyRoute
-
 @Serializable private data object LoginWithCustomControlRoute
 
 @Serializable private data object SettingsGraph
@@ -171,7 +169,11 @@ fun NavGraphBuilder.settingsGraph(
     }
     composable<LoginWithAuthKeyRoute> {
       val dataSource = remember { LoginActionsDataSourceImpl() }
-      LoginWithAuthKeyView(customLoginNav = customLoginNav, dataSource = dataSource)
+      LoginWithAuthKeyView(
+          customLoginNav = customLoginNav.copy(backToSettings = { navController.popBackStack() }),
+          dataSource = dataSource,
+          onVpnPrepared = { appViewModel.setVpnPrepared(true) },
+      )
     }
     composable<LoginWithCustomControlRoute> {
       val dataSource = remember { LoginActionsDataSourceImpl() }

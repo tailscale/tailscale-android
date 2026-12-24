@@ -4,10 +4,12 @@
 package com.tailscale.ipn.ui.util
 
 import android.net.Uri
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import com.tailscale.ipn.ui.model.Tailcfg
 import com.tailscale.ipn.ui.navigation.ExitNodesRoute
+import com.tailscale.ipn.ui.navigation.LoginWithAuthKeyRoute
 import com.tailscale.ipn.ui.navigation.MainRoute
 import com.tailscale.ipn.ui.navigation.PeerDetailsRoute
 import com.tailscale.ipn.ui.navigation.SettingsRoute
@@ -18,18 +20,27 @@ import com.tailscale.ipn.util.TSLog
 // behalf. Tails whose leaf would imply an action (e.g., a specific exit
 // node) are accepted for URL compatibility but resolve to the parent
 // view; the user picks and confirms in-app.
-class DeepLinkNavigator(private val navController: NavHostController) {
+class DeepLinkNavigator(
+    private val navController: NavHostController,
+    private val prefillAuthKey: (NavBackStackEntry, String) -> Unit,
+) {
   companion object {
     private const val TAG = "DeepLinkNavigator"
   }
 
   fun handle(uri: Uri): Boolean {
-    if (uri.host != "navigate") return false
+    if (uri.scheme != "tailscale" || uri.host != "navigate") return false
     val segments = uri.pathSegments
     val window = segments.firstOrNull() ?: return false
     val tail = segments.drop(1)
 
     return when (window) {
+      "login" -> {
+        val authKey = authKeyFromDeepLink(uri) ?: return false
+        navigateOverMain(LoginWithAuthKeyRoute)
+        prefillAuthKey(navController.getBackStackEntry<LoginWithAuthKeyRoute>(), authKey)
+        true
+      }
       "main" -> handleMain(tail)
       "settings" -> {
         showSettings()
@@ -109,4 +120,22 @@ class DeepLinkNavigator(private val navController: NavHostController) {
       TSLog.d(TAG, "Deep link: failed to pop back stack to 'main'")
     }
   }
+}
+
+internal const val AUTH_KEY_LOGIN_PATH = "/login/auth-key"
+
+private val authKeyPattern = Regex("tskey-auth-[A-Za-z0-9_-]+")
+
+internal fun authKeyFromDeepLink(uri: Uri): String? {
+  if (
+      uri.scheme != "tailscale" ||
+          uri.encodedAuthority != "navigate" ||
+          uri.encodedPath != AUTH_KEY_LOGIN_PATH ||
+          uri.fragment != null
+  ) {
+    return null
+  }
+  val query = uri.encodedQuery ?: return null
+  if (!query.startsWith("key=")) return null
+  return Uri.decode(query.removePrefix("key=")).takeIf(authKeyPattern::matches)
 }

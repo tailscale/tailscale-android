@@ -18,3 +18,5 @@ import kotlinx.serialization.Serializable
 @Serializable data class PeerDetailsRoute(val nodeId: String)
 
 @Serializable data object IntroRoute
+
+@Serializable data object LoginWithAuthKeyRoute
