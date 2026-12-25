@@ -88,6 +88,25 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!--
+            A second Android TV home screen tile that turns the VPN on or off. TVs have neither
+            launcher shortcuts nor Quick Settings tiles. Only TV launchers look for
+            LEANBACK_LAUNCHER. The negative priority keeps MainActivity first when something asks
+            for the app's TV launch intent.
+        -->
+        <activity-alias
+            android:name="TVToggleActivity"
+            android:banner="@drawable/tv_toggle_banner"
+            android:exported="true"
+            android:icon="@mipmap/ic_tv_toggle"
+            android:label="@string/tv_toggle"
+            android:targetActivity="AutomationActivity">
+            <intent-filter android:priority="-1">
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <activity
             android:name="ShareActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
