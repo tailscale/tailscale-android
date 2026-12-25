@@ -413,7 +413,7 @@
     <string name="shortcut_disconnect_short">Disconnect</string>
     <string name="shortcut_disconnect_long">Disconnect from Tailscale</string>
     <!-- Android TV home screen tile that turns the VPN on or off -->
-    <string name="tv_toggle">Tailscale on/off</string>
+    <string name="tv_toggle">Tailscale toggle</string>
     <string name="connecting">Connecting to Tailscale…</string>
     <string name="disconnecting">Disconnecting from Tailscale…</string>
 
