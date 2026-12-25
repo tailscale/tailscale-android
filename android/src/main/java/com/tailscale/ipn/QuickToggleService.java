@@ -38,6 +38,12 @@ public class QuickToggleService extends TileService {
         t.updateTile();
     }
 
+    static boolean isVPNRunning() {
+        synchronized (lock) {
+            return isRunning;
+        }
+    }
+
     static void setVPNRunning(boolean running) {
         synchronized (lock) {
             isRunning = running;
