@@ -33,6 +33,16 @@ GOMOBILE_BUILD_TAGS := ts_omit_cachenetmap
 # code.
 GOMOBILE_TARGET ?= android
 
+# FASTPATH=1 builds the Rust data plane of rust/fastpath into the arm64 library.
+# It needs cargo and "rustup target add aarch64-linux-android". Without it, the
+# app only has the Go data path.
+FASTPATH ?= 0
+ifeq ($(FASTPATH),1)
+FASTPATH_LIB := build-fastpath
+else
+GOMOBILE_BUILD_TAGS := $(GOMOBILE_BUILD_TAGS) ts_omit_fastpath
+endif
+
 # Pull androidApiLevel from gradle.properties.
 ANDROID_API_LEVEL := $(shell grep '^androidApiLevel=' android/gradle.properties | cut -d'=' -f2)
 # Pull androidCompileSdkPackage from gradle.properties.
@@ -234,8 +244,13 @@ $(GOBIN)/gomobile: $(GOBIN)/gobind go.mod go.sum go.toolchain.rev | $(GOBIN)
 $(GOBIN)/gobind: go.mod go.sum go.toolchain.rev
 	./tool/go install golang.org/x/mobile/cmd/gobind
 
+.PHONY: build-fastpath
+build-fastpath:
+	cd rust/fastpath && cargo fetch --locked --target aarch64-linux-android
+	NDK_ROOT=$(NDK_ROOT) ./rust/fastpath/build.sh android
+
 .PHONY: build-unstripped-aar
-build-unstripped-aar: tailscale.version $(GOBIN)/gomobile
+build-unstripped-aar: tailscale.version $(GOBIN)/gomobile $(FASTPATH_LIB)
 	@echo "Running gomobile bind to generate unstripped AAR..."
 	@echo "Output file: $(ABS_UNSTRIPPED_AAR)"
 	mkdir -p $(dir $(ABS_UNSTRIPPED_AAR))
@@ -383,6 +398,13 @@ checkandroidsdk: ## Check that Android SDK is installed
 go-test: ## Run the Go tests (excludes packages requiring Android NDK)
 	./tool/go test $$(./tool/go list ./... | grep -v '^github.com/tailscale/tailscale-android/libtailscale$$')
 	./tool/go test ./libtailscale/multitun.go ./libtailscale/multitun_test.go
+
+.PHONY: fastpath-test
+fastpath-test: ## Run the tests of the Rust data plane, alone and together with Go
+	cd rust/fastpath && cargo fetch --locked && cargo test --locked --all-features
+	./rust/fastpath/build.sh host --features fault
+	./tool/go generate -tags fastpath_host,fastpath_multitun ./libtailscale/fastpath
+	./tool/go test -timeout 30m -tags fastpath_host,fastpath_fault,fastpath_multitun ./libtailscale/fastpath
 
 .PHONY: test
 test: gradle-dependencies ## Run the Android tests
