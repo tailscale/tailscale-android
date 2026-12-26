@@ -23,6 +23,7 @@ const (
 	strAuthKeyExplanation       = "auth_key_explanation"
 	strAuthKeyMenu              = "auth_key_menu"
 	strChooseExitNode           = "choose_exit_node"
+	strClientLogging            = "client_remote_logging_enabled"
 	strConnected                = "connected"
 	strContinue                 = "_continue"
 	strCustomControlDesc        = "custom_control_menu_desc"
@@ -32,6 +33,8 @@ const (
 	strDisable                  = "disable"
 	strExitNode                 = "exit_node"
 	strFailedToSave             = "failed_to_save"
+	strFastPathEnabled          = "fast_path_enabled"
+	strFastPathOff              = "fast_path_off"
 	strGetStarted               = "getStarted"
 	strLogOut                   = "log_out"
 	strLoginToJoin              = "login_to_join_your_tailnet"
@@ -62,6 +65,7 @@ var smokeStrings = []string{
 	strAuthKeyExplanation,
 	strAuthKeyMenu,
 	strChooseExitNode,
+	strClientLogging,
 	strConnected,
 	strContinue,
 	strCustomControlDesc,
@@ -71,6 +75,8 @@ var smokeStrings = []string{
 	strDisable,
 	strExitNode,
 	strFailedToSave,
+	strFastPathEnabled,
+	strFastPathOff,
 	strGetStarted,
 	strLogOut,
 	strLoginToJoin,

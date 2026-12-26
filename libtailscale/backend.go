@@ -384,7 +384,7 @@ func (a *App) newBackend(dataDir string, appCtx AppContext, store *stateStore,
 		GetBaseConfigFunc: b.getDNSBaseConfig,
 	}
 	b.vpnFacade = vf
-	engine, err := wgengine.NewUserspaceEngine(logf, wgengine.Config{
+	conf := wgengine.Config{
 		Tun:            b.devices,
 		Router:         vf,
 		DNS:            vf,
@@ -397,7 +397,11 @@ func (a *App) newBackend(dataDir string, appCtx AppContext, store *stateStore,
 		Metrics:        sys.UserMetricsRegistry(),
 		DriveForLocal:  driveimpl.NewFileSystemForLocal(logf),
 		EventBus:       sys.Bus.Get(),
-	})
+	}
+	if core := fastPath.start(dataDir); core != nil {
+		conf.FastPath = core
+	}
+	engine, err := wgengine.NewUserspaceEngine(logf, conf)
 	if err != nil {
 		return nil, fmt.Errorf("runBackend: NewUserspaceEngine: %v", err)
 	}
