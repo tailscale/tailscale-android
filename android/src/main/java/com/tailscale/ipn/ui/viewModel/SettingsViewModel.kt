@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class SettingsNav(
     val onNavigateToBugReport: () -> Unit,
@@ -71,8 +72,17 @@ class SettingsViewModel(
   private val _isClientRemoteLoggingEnabled = MutableStateFlow(true)
   val isClientRemoteLoggingEnabled: StateFlow<Boolean> = _isClientRemoteLoggingEnabled.asStateFlow()
 
+  val isFastPathAvailable = dataSource.isFastPathAvailable()
+
+  private val _fastPathEnabled = MutableStateFlow(dataSource.isFastPathEnabled())
+  val fastPathEnabled: StateFlow<Boolean> = _fastPathEnabled.asStateFlow()
+
+  private val _fastPathOffReason = MutableStateFlow("")
+  val fastPathOffReason: StateFlow<String> = _fastPathOffReason.asStateFlow()
+
   init {
     _isClientRemoteLoggingEnabled.value = dataSource.isClientLoggingEnabled()
+    viewModelScope.launch { _fastPathOffReason.value = dataSource.fastPathOffReason() }
 
     dataSource.tailnetLockStatus(viewModelScope) { result ->
       result.onSuccess { status -> _tailNetLockEnabled.value = status.Enabled }
@@ -83,5 +93,15 @@ class SettingsViewModel(
     val enabled = !isClientRemoteLoggingEnabled.value
     _isClientRemoteLoggingEnabled.value = enabled
     dataSource.setClientLoggingEnabled(enabled)
+  }
+
+  fun toggleFastPathEnabled() {
+    val enabled = !fastPathEnabled.value
+    _fastPathEnabled.value = enabled
+    val applied = dataSource.setFastPathEnabled(enabled)
+    viewModelScope.launch {
+      applied.join()
+      _fastPathOffReason.value = dataSource.fastPathOffReason()
+    }
   }
 }

@@ -69,6 +69,8 @@ fun SettingsView(
   val corpDNSEnabled by settingsViewModel.corpDNSEnabled.collectAsStateWithLifecycle()
   val isClientRemoteLoggingEnabled by
       settingsViewModel.isClientRemoteLoggingEnabled.collectAsStateWithLifecycle()
+  val fastPathEnabled by settingsViewModel.fastPathEnabled.collectAsStateWithLifecycle()
+  val fastPathOffReason by settingsViewModel.fastPathOffReason.collectAsStateWithLifecycle()
   val isVPNPrepared by appViewModel.vpnPrepared.collectAsStateWithLifecycle()
   val showTailnetLock by MDMSettings.manageTailnetLock.flow.collectAsStateWithLifecycle()
   val useTailscaleSubnets by MDMSettings.useTailscaleSubnets.flow.collectAsStateWithLifecycle()
@@ -87,6 +89,9 @@ fun SettingsView(
               showTailnetLock = showTailnetLock.value == ShowHide.Show,
               showSubnetRouting = useTailscaleSubnets.value == AlwaysNeverUserDecides.UserDecides,
               isClientRemoteLoggingEnabled = isClientRemoteLoggingEnabled,
+              isFastPathAvailable = settingsViewModel.isFastPathAvailable,
+              isFastPathEnabled = fastPathEnabled,
+              fastPathOffReason = fastPathOffReason,
               isMDMConfigured = MDMSettings.isMDMConfigured,
               isDebugBuild = BuildConfig.DEBUG,
               appVersion = AppVersion.Short(),
@@ -94,6 +99,7 @@ fun SettingsView(
       nav = settingsNav,
       isTv = isAndroidTV(),
       toggleIsClientRemoteLoggingEnabled = settingsViewModel::toggleIsClientRemoteLoggingEnabled,
+      toggleFastPathEnabled = settingsViewModel::toggleFastPathEnabled,
       showDisableLoggingDialog = { showDisableLoggingDialog = true },
       openAdmin = { handler.openUri(Links.ADMIN_URL) },
   )
@@ -155,6 +161,9 @@ private data class SettingsUIState(
     val showTailnetLock: Boolean,
     val showSubnetRouting: Boolean,
     val isClientRemoteLoggingEnabled: Boolean,
+    val isFastPathAvailable: Boolean,
+    val isFastPathEnabled: Boolean,
+    val fastPathOffReason: String,
     val isMDMConfigured: Boolean,
     val isDebugBuild: Boolean,
     val appVersion: String,
@@ -166,6 +175,7 @@ private fun SettingsScreen(
     nav: SettingsNav,
     isTv: Boolean,
     toggleIsClientRemoteLoggingEnabled: () -> Unit,
+    toggleFastPathEnabled: () -> Unit,
     showDisableLoggingDialog: () -> Unit,
     openAdmin: () -> Unit,
 ) {
@@ -226,6 +236,20 @@ private fun SettingsScreen(
       if (state.showSubnetRouting) {
         Lists.ItemDivider()
         ListItemText(R.string.subnet_routing, onClick = nav.onNavigateToSubnetRouting)
+      }
+
+      if (state.isFastPathAvailable) {
+        Lists.ItemDivider()
+        ListItemSwitch(
+            R.string.fast_path_enabled,
+            subtitle =
+                stringResource(R.string.fast_path_subtitle) +
+                    if (state.isFastPathEnabled && state.fastPathOffReason.isNotEmpty())
+                        "\n" + stringResource(R.string.fast_path_off, state.fastPathOffReason)
+                    else "",
+            isOn = state.isFastPathEnabled,
+            onToggle = { toggleFastPathEnabled() },
+        )
       }
 
       Lists.ItemDivider()
@@ -296,6 +320,9 @@ private fun SettingsPreview() {
                 showTailnetLock = true,
                 showSubnetRouting = true,
                 isClientRemoteLoggingEnabled = true,
+                isFastPathAvailable = true,
+                isFastPathEnabled = true,
+                fastPathOffReason = "",
                 isMDMConfigured = true,
                 isDebugBuild = true,
                 appVersion = "1.104.0",
@@ -317,6 +344,7 @@ private fun SettingsPreview() {
             ),
         isTv = false,
         toggleIsClientRemoteLoggingEnabled = {},
+        toggleFastPathEnabled = {},
         showDisableLoggingDialog = {},
         openAdmin = {},
     )

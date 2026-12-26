@@ -10,11 +10,9 @@ import (
 	"net/netip"
 	"runtime/debug"
 	"strings"
-	"syscall"
 
 	"github.com/tailscale/tailscale-android/libtailscale/ifaceparse"
 	rangescalc "github.com/tailscale/tailscale-android/libtailscale/ranges_calc"
-	"github.com/tailscale/wireguard-go/tun"
 	"tailscale.com/net/dns"
 	"tailscale.com/net/netmon"
 	"tailscale.com/util/dnsname"
@@ -32,11 +30,9 @@ var errVPNNotPrepared = errors.New("VPN service not prepared or was revoked")
 //	https://github.com/tailscale/tailscale/issues/2180
 var errMultipleUsers = errors.New("VPN cannot be created on this device due to an Android bug with multiple users")
 
-// VpnService contains the IPNService class from Android, the file descriptor, and whether the descriptor has been detached.
+// VpnService contains the IPNService class from Android.
 type VpnService struct {
-	service    IPNService
-	fd         int32
-	fdDetached bool
+	service IPNService
 }
 
 var vpnService = &VpnService{}
@@ -204,18 +200,14 @@ func (b *backend) updateTUN(rcfg *router.Config, dcfg *dns.OSConfig) error {
 
 	// detachFd.
 	tunFD, err := parcelFD.Detach()
-	vpnService.fdDetached = true
-	vpnService.fd = tunFD
-
 	if err != nil {
 		return fmt.Errorf("detachFd: %v", err)
 	}
 	b.logger.Logf("updateTUN: detached FD")
 
-	// Create TUN device.
-	tunDev, _, err := tun.CreateUnmonitoredTUNFromFD(int(tunFD))
+	// Create TUN device. It takes over tunFD, even on an error.
+	tunDev, err := fastPath.createTUN(int(tunFD))
 	if err != nil {
-		closeFileDescriptor()
 		return err
 	}
 	b.logger.Logf("updateTUN: created TUN device")
@@ -228,20 +220,11 @@ func (b *backend) updateTUN(rcfg *router.Config, dcfg *dns.OSConfig) error {
 	return nil
 }
 
-func closeFileDescriptor() error {
-	if vpnService.fd != -1 && vpnService.fdDetached {
-		err := syscall.Close(int(vpnService.fd))
-		vpnService.fd = -1
-		vpnService.fdDetached = false
-		return fmt.Errorf("error closing file descriptor: %w", err)
-	}
-	return nil
-}
-
 // CloseVPN closes any active TUN devices.
 func (b *backend) CloseTUNs() {
 	b.lastCfg = nil
 	b.devices.Shutdown()
+	fastPath.tunsClosed()
 }
 
 // ifname is the interface name retrieved from LinkProperties on network change. If a network is lost, an empty string is passed in.
