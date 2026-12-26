@@ -42,6 +42,13 @@ func TestAndroidSmoke(t *testing.T) {
 		recordScreen(t, e.adb)
 		appDisplaysIn(t, e, darkTheme, lightTheme)
 	})
+	t.Run("Disconnect while screen is off", func(t *testing.T) {
+		if !loggedIn {
+			t.Skip("needs Log in to a custom control server to pass")
+		}
+		recordScreen(t, e.adb)
+		disconnectsWhileScreenIsOff(t, e)
+	})
 	t.Run("Taildrop Send", func(t *testing.T) {
 		if !loggedIn {
 			t.Skip("needs Log in to a custom control server to pass")
