@@ -250,6 +250,8 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
    * Tailscale because directFileRoot must be set before LocalBackend starts being used.
    */
   fun startLibtailscale(directFileRoot: String, hardwareAttestation: Boolean) {
+    // Must be known before the backend creates its engine.
+    Libtailscale.setFastPathEnabled(isFastPathEnabled())
     app = Libtailscale.start(this.filesDir.absolutePath, directFileRoot, hardwareAttestation, this)
     ShareFileHelper.init(this, app, directFileRoot, applicationScope)
     Notifier.setApp(app)
@@ -575,6 +577,7 @@ open class UninitializedApp : Application() {
     private const val ALLOW_SELECTED_APPS_KEY = "allowSelectedApps"
 
     private const val IS_CLIENT_LOGGING_ENABLED_KEY = "isClientLoggingEnabled"
+    private const val FAST_PATH_ENABLED_KEY = "fastPathEnabled"
     // File for shared preferences that are not encrypted.
     private const val UNENCRYPTED_PREFERENCES = "unencrypted"
     private lateinit var appInstance: UninitializedApp
@@ -778,6 +781,12 @@ open class UninitializedApp : Application() {
   fun updateIsClientLoggingEnabled(value: Boolean) {
     getUnencryptedPrefs().edit { putBoolean(IS_CLIENT_LOGGING_ENABLED_KEY, value) }
     App.get().getLibtailscaleApp().setClientLoggingEnabled(getIsClientLoggingEnabled())
+  }
+
+  fun isFastPathEnabled(): Boolean = getUnencryptedPrefs().getBoolean(FAST_PATH_ENABLED_KEY, false)
+
+  fun updateFastPathEnabled(value: Boolean) {
+    getUnencryptedPrefs().edit { putBoolean(FAST_PATH_ENABLED_KEY, value) }
   }
 
   fun updateUserSelectedPackages(packageNames: List<String>) {

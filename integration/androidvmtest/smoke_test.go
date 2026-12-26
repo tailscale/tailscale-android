@@ -20,6 +20,13 @@ func TestAndroidSmoke(t *testing.T) {
 		appLaunches(t, e)
 		launched = true
 	})
+	t.Run("Fast path can be enabled", func(t *testing.T) {
+		if !launched {
+			t.Skip("needs App launches to pass")
+		}
+		recordScreen(t, e.adb)
+		fastPathCanBeEnabled(t, e)
+	})
 	t.Run("Log in to a custom control server", func(t *testing.T) {
 		if !launched {
 			t.Skip("needs App launches to pass")

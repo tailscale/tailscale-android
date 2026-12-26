@@ -11,6 +11,9 @@ import (
 	"tailscale.com/types/logger"
 )
 
+// Available reports whether this build has the Rust library.
+const Available = false
+
 // Core is never created in this build.
 type Core struct{ fastpath.Core }
 

@@ -27,6 +27,9 @@ import (
 	"tailscale.com/types/logger"
 )
 
+// Available reports whether this build has the Rust library.
+const Available = true
+
 // rustLibHash is set by the generated zz_libhash.go. Its only purpose is to make
 // Go's build cache notice a new libtsfp.a.
 var rustLibHash string
