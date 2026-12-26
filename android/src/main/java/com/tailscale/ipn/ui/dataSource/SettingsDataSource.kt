@@ -24,6 +24,10 @@ interface SettingsDataSource {
   fun isClientLoggingEnabled(): Boolean
 
   fun setClientLoggingEnabled(enabled: Boolean)
+
+  fun isDisconnectWhileScreenOffEnabled(): Boolean
+
+  fun setDisconnectWhileScreenOffEnabled(enabled: Boolean)
 }
 
 class SettingsDataSourceImpl : SettingsDataSource {
@@ -41,5 +45,11 @@ class SettingsDataSourceImpl : SettingsDataSource {
 
   override fun setClientLoggingEnabled(enabled: Boolean) {
     App.get().updateIsClientLoggingEnabled(enabled)
+  }
+
+  override fun isDisconnectWhileScreenOffEnabled() = App.get().isDisconnectWhileScreenOffEnabled()
+
+  override fun setDisconnectWhileScreenOffEnabled(enabled: Boolean) {
+    App.get().setDisconnectWhileScreenOffEnabled(enabled)
   }
 }

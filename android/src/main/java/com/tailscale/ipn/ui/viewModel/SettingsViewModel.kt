@@ -71,6 +71,10 @@ class SettingsViewModel(
   private val _isClientRemoteLoggingEnabled = MutableStateFlow(true)
   val isClientRemoteLoggingEnabled: StateFlow<Boolean> = _isClientRemoteLoggingEnabled.asStateFlow()
 
+  private val _disconnectWhileScreenOff =
+      MutableStateFlow(dataSource.isDisconnectWhileScreenOffEnabled())
+  val disconnectWhileScreenOff: StateFlow<Boolean> = _disconnectWhileScreenOff.asStateFlow()
+
   init {
     _isClientRemoteLoggingEnabled.value = dataSource.isClientLoggingEnabled()
 
@@ -83,5 +87,11 @@ class SettingsViewModel(
     val enabled = !isClientRemoteLoggingEnabled.value
     _isClientRemoteLoggingEnabled.value = enabled
     dataSource.setClientLoggingEnabled(enabled)
+  }
+
+  fun toggleDisconnectWhileScreenOff() {
+    val enabled = !disconnectWhileScreenOff.value
+    _disconnectWhileScreenOff.value = enabled
+    dataSource.setDisconnectWhileScreenOffEnabled(enabled)
   }
 }

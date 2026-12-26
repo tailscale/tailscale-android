@@ -2,13 +2,19 @@
 // SPDX-License-Identifier: BSD-3-Clause
 package com.tailscale.ipn
 
+import android.app.KeyguardManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Network
 import android.net.VpnService
 import android.os.Build
+import android.os.PowerManager
 import android.system.OsConstants
+import androidx.core.content.ContextCompat
 import com.tailscale.ipn.mdm.MDMSettings
 import com.tailscale.ipn.ui.model.Ipn
 import com.tailscale.ipn.ui.notifier.Notifier
@@ -16,6 +22,7 @@ import com.tailscale.ipn.util.TSLog
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import libtailscale.Libtailscale
@@ -26,6 +33,46 @@ open class IPNService : VpnService(), libtailscale.IPNService {
   private lateinit var app: App
   val scope = CoroutineScope(Dispatchers.IO)
   private var closed = false
+
+  // False while the service only runs in the foreground for an interactive login.
+  private var vpnRequested = false
+  private var forceEnabledJob: Job? = null
+
+  private val screenOffDisconnect =
+      ScreenOffDisconnect(
+          isAllowed = {
+            vpnRequested &&
+                app.isAbleToStartVPN() &&
+                app.isDisconnectWhileScreenOffEnabled() &&
+                !MDMSettings.forceEnabled.flow.value.value &&
+                !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && isLockdownEnabled)
+          },
+          isPaused = { app.isPausedByScreenOff() },
+          setPaused = { paused ->
+            app.setPausedByScreenOff(paused)
+            // Stay in the foreground while paused, so that Android keeps the service and it gets
+            // the unlock broadcast. An always-on VPN is not started as a foreground service.
+            if (paused) showForegroundNotification()
+          },
+          setWantRunning = { app.setWantRunning(it) },
+      )
+
+  private val screenReceiver =
+      object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+          val interactive = isInteractive()
+          when (intent.action) {
+            Intent.ACTION_SCREEN_OFF -> screenOffDisconnect.onScreenOff(interactive)
+            Intent.ACTION_SCREEN_ON ->
+                screenOffDisconnect.onScreenOn(interactive, isKeyguardLocked())
+            Intent.ACTION_USER_PRESENT -> screenOffDisconnect.onUserPresent(interactive)
+          }
+        }
+      }
+
+  private fun isInteractive() = getSystemService(PowerManager::class.java).isInteractive
+
+  private fun isKeyguardLocked() = getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
   override fun id(): String {
     return randomID
@@ -43,11 +90,29 @@ open class IPNService : VpnService(), libtailscale.IPNService {
     NetworkChangeCallback.setUnderlyingNetworkListener { network ->
       updateUnderlyingNetwork(network)
     }
+
+    // Exported because SystemUI, not the system uid, sends USER_PRESENT. All three are protected
+    // broadcasts, so other apps cannot send them.
+    ContextCompat.registerReceiver(
+        this,
+        screenReceiver,
+        IntentFilter().apply {
+          addAction(Intent.ACTION_SCREEN_OFF)
+          addAction(Intent.ACTION_SCREEN_ON)
+          addAction(Intent.ACTION_USER_PRESENT)
+        },
+        ContextCompat.RECEIVER_EXPORTED,
+    )
+    forceEnabledJob =
+        app.applicationScope.launch(Dispatchers.Main) {
+          MDMSettings.forceEnabled.flow.collect { if (it.value) screenOffDisconnect.resume() }
+        }
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int =
       when (intent?.action) {
         ACTION_STOP_VPN -> {
+          screenOffDisconnect.cancel()
           app.setWantRunning(false)
           close()
           START_NOT_STICKY
@@ -67,6 +132,8 @@ open class IPNService : VpnService(), libtailscale.IPNService {
           START_NOT_STICKY
         }
         ACTION_START_VPN -> {
+          vpnRequested = true
+          screenOffDisconnect.cancel()
           showForegroundNotification()
           app.setWantRunning(true)
           Libtailscale.requestVPN(this)
@@ -76,6 +143,8 @@ open class IPNService : VpnService(), libtailscale.IPNService {
           // This means we were started by Android due to Always On VPN.
           // We show a non-foreground notification because we weren't
           // started as a foreground service.
+          vpnRequested = true
+          screenOffDisconnect.cancel()
           scope.launch {
             // Collect the first value of hideDisconnectAction asynchronously.
             val hideDisconnectAction = MDMSettings.forceEnabled.flow.first()
@@ -91,9 +160,12 @@ open class IPNService : VpnService(), libtailscale.IPNService {
           // This means that we were restarted after the service was killed
           // (potentially due to OOM).
           if (UninitializedApp.get().isAbleToStartVPN()) {
+            vpnRequested = true
             showForegroundNotification()
             App.get()
             Libtailscale.requestVPN(this)
+            // Killed while paused: reconnect now or, if the screen is off or locked, on unlock.
+            screenOffDisconnect.onScreenOn(isInteractive(), isKeyguardLocked())
             START_STICKY
           } else {
             START_NOT_STICKY
@@ -114,6 +186,8 @@ open class IPNService : VpnService(), libtailscale.IPNService {
   }
 
   override fun onDestroy() {
+    unregisterReceiver(screenReceiver)
+    forceEnabledJob?.cancel()
     NetworkChangeCallback.setUnderlyingNetworkListener(null)
     close()
     updateVpnStatus(false)
@@ -123,6 +197,7 @@ open class IPNService : VpnService(), libtailscale.IPNService {
   override fun onRevoke() {
     // VPN permission was granted to another app, so tell the Go backend and then set prepared to be
     // false so that when user attempts to connect again, VpnService.prepare() is called
+    screenOffDisconnect.cancel()
     app.setWantRunning(false)
     setVpnPrepared(false)
     close()

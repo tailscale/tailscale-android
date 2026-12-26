@@ -512,6 +512,9 @@ class MainActivity : ComponentActivity() {
 
   override fun onResume() {
     super.onResume()
+    // Normally the unlock has reconnected already. This covers a service that was killed or a
+    // reboot while the VPN was paused.
+    if (App.get().isPausedByScreenOff()) App.get().startVPN()
     val restrictionsManager =
         this.getSystemService(Context.RESTRICTIONS_SERVICE) as RestrictionsManager
     lifecycleScope.launch(Dispatchers.IO) { MDMSettings.update(App.get(), restrictionsManager) }
