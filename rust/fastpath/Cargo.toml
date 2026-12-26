@@ -1,0 +1,29 @@
+[package]
+name = "tsfp"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.100"
+license = "BSD-3-Clause"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[features]
+# Fault injection points for the tests. Never enabled in the app.
+fault = []
+
+[dependencies]
+libc = "0.2.192"
+ring = "0.17.14"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+# Every extern fn and the packet thread catch panics (I19), so unwinding must work.
+panic = "unwind"
+
+[[test]]
+name = "faults"
+required-features = ["fault"]
