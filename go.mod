@@ -98,3 +98,7 @@ require (
 	golang.zx2c4.com/wireguard/windows v1.0.1 // indirect
 	gvisor.dev/gvisor v0.0.0-20261129202619-2c60c87d5cf0 // indirect
 )
+
+replace github.com/tailscale/wireguard-go => github.com/vassiljevnikita-sudo/wireguard-go v0.0.0-20261226232906-19001c17bc92
+
+replace tailscale.com => github.com/vassiljevnikita-sudo/tailscale v0.0.0-20261226233018-f09dc32d8294
