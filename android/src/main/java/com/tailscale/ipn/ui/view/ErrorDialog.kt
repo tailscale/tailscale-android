@@ -19,7 +19,8 @@ enum class ErrorDialogType {
   ADD_PROFILE_FAILED,
   SHARE_DEVICE_NOT_CONNECTED,
   SHARE_FAILED,
-  INVALID_AUTH_KEY;
+  INVALID_AUTH_KEY,
+  REMOVE_PROFILE_FAILED;
 
   val message: Int
     get() {
@@ -31,6 +32,7 @@ enum class ErrorDialogType {
         SHARE_DEVICE_NOT_CONNECTED -> R.string.share_device_not_connected
         SHARE_FAILED -> R.string.taildrop_share_failed
         INVALID_AUTH_KEY -> R.string.invalidAuthKey
+        REMOVE_PROFILE_FAILED -> R.string.remove_profile_failed
       }
     }
 
@@ -44,6 +46,7 @@ enum class ErrorDialogType {
         SHARE_DEVICE_NOT_CONNECTED -> R.string.share_device_not_connected_title
         SHARE_FAILED -> R.string.taildrop_share_failed_title
         INVALID_AUTH_KEY -> R.string.invalidAuthKeyTitle
+        REMOVE_PROFILE_FAILED -> R.string.remove_profile_failed_title
       }
     }
 

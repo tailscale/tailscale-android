@@ -144,8 +144,12 @@
     <string name="request_deletion_nonowner">All requests related to the removal or deletion of data are handled by our Support team. To open a request, tap the Contact Support button below to be taken to our contact form in the browser. Complete the form, and a Customer Support Engineer will work with you directly to assist.</string>
     <string name="request_deletion_owner_part1">As the owner of this tailnet, to remove yourself from the tailnet you can either reassign ownership and contact our Support team, or delete the whole tailnet through the admin console. To do the latter, go to</string>
     <string name="request_deletion_owner_part2a">and look for “Delete tailnet”.</string>
-
     <string name="request_deletion_owner_part2b">All requests related to the removal or deletion of data are handled by our Support team. To open a request, tap the Contact Support button below to be taken to our contact form in the browser. Complete the form, and a Customer Support Engineer will work with you directly to assist.</string>
+
+    <!-- Strings for Removing account -->
+    <string name="remove_account_from_device">Remove from this device</string>
+    <string name="remove_profile_failed_title">Could not remove account</string>
+    <string name="remove_profile_failed">Try removing the account again.</string>
 
     <!-- Strings for ExitNode picker -->
     <string name="choose_exit_node">Choose exit node</string>
