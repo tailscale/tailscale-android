@@ -211,6 +211,7 @@ fun MainView(
                         isTv = isAndroidTV(),
                         { navigation.onNavigateToSettings() },
                         isFocusable = true,
+                        actionDescription = stringResource(R.string.settings_title),
                     )
                   }
                 }
