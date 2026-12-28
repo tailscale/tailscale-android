@@ -6,7 +6,7 @@ require (
 	github.com/tailscale/wireguard-go v0.0.0-20261214192152-a5278373c5e5
 	golang.org/x/mobile v0.0.0-20240806205939-81131f6468ab
 	golang.org/x/net v0.65.0
-	tailscale.com v1.107.0-pre.0.20261215030804-584785ac18d2
+	tailscale.com v1.107.0-pre.0.20261221033757-3b4da2449cb9
 )
 
 require (
