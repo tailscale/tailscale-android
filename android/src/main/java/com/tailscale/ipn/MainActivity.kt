@@ -53,6 +53,8 @@ import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -61,6 +63,7 @@ import androidx.navigation.toRoute
 import com.tailscale.ipn.mdm.MDMSettings
 import com.tailscale.ipn.mdm.ShowHide
 import com.tailscale.ipn.ui.dataSource.HealthDataSourceImpl
+import com.tailscale.ipn.ui.dataSource.LoginActionsDataSourceImpl
 import com.tailscale.ipn.ui.dataSource.LoginQRDataSourceImpl
 import com.tailscale.ipn.ui.dataSource.PeerDetailsDataSourceImpl
 import com.tailscale.ipn.ui.model.Ipn
@@ -76,6 +79,7 @@ import com.tailscale.ipn.ui.navigation.exitNodesGraph
 import com.tailscale.ipn.ui.navigation.settingsGraph
 import com.tailscale.ipn.ui.notifier.Notifier
 import com.tailscale.ipn.ui.theme.AppTheme
+import com.tailscale.ipn.ui.util.AUTH_KEY_LOGIN_PATH
 import com.tailscale.ipn.ui.util.AndroidTVUtil
 import com.tailscale.ipn.ui.util.DeepLinkNavigator
 import com.tailscale.ipn.ui.util.set
@@ -90,6 +94,8 @@ import com.tailscale.ipn.ui.view.PrimaryActionButton
 import com.tailscale.ipn.ui.view.SearchView
 import com.tailscale.ipn.ui.view.TaildropDirectoryPickerPrompt
 import com.tailscale.ipn.ui.viewModel.AppViewModel
+import com.tailscale.ipn.ui.viewModel.LoginWithAuthKeyViewModel
+import com.tailscale.ipn.ui.viewModel.LoginWithAuthKeyViewModelFactory
 import com.tailscale.ipn.ui.viewModel.MainViewModel
 import com.tailscale.ipn.ui.viewModel.MainViewModelFactory
 import com.tailscale.ipn.ui.viewModel.PermissionsViewModel
@@ -132,6 +138,9 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
 
     pendingDeepLink = deepLinkUri(intent)
+    if (pendingDeepLink?.encodedPath == AUTH_KEY_LOGIN_PATH) {
+      setIntent(Intent(intent).setData(null))
+    }
 
     // grab app to make sure it initializes
     App.get()
@@ -264,16 +273,22 @@ class MainActivity : ComponentActivity() {
 
       navController = rememberNavController()
 
-      val introNotYetViewed = remember { isIntroScreenViewedSet() }
-
       LaunchedEffect(navController) {
-        val nav = DeepLinkNavigator(navController)
+        val nav = DeepLinkNavigator(navController, ::prefillAuthKey)
         deepLinkNavigator = nav
-        pendingDeepLink?.let {
-          pendingDeepLink = null
-          when {
-            introNotYetViewed -> TSLog.d(TAG, "Deep link dropped, intro not viewed: $it")
-            !nav.handle(it) -> TSLog.d(TAG, "Deep link handler returned false for $it")
+        if (isIntroScreenViewedSet()) {
+          navController.navigate(IntroRoute)
+          setIntroScreenViewed(true)
+          if (pendingDeepLink?.encodedPath != AUTH_KEY_LOGIN_PATH) {
+            pendingDeepLink = null
+          }
+        }
+        navController.currentBackStackEntryFlow.collect { entry ->
+          if (!entry.destination.hasRoute<IntroRoute>()) {
+            pendingDeepLink?.let { uri ->
+              pendingDeepLink = null
+              nav.handle(uri)
+            }
           }
         }
       }
@@ -310,6 +325,10 @@ class MainActivity : ComponentActivity() {
                     loginAtUrl = ::login,
                     navigation = mainViewNav,
                     viewModel = viewModel,
+                    canRequestVpnAutomatically = {
+                      pendingDeepLink?.encodedPath != AUTH_KEY_LOGIN_PATH &&
+                          navController.currentDestination?.hasRoute<MainRoute>() == true
+                    },
                 )
               }
               composable<SearchRoute> {
@@ -350,10 +369,6 @@ class MainActivity : ComponentActivity() {
                   onOpenAppSettings = ::openApplicationSettings,
               )
               exitNodesGraph(navController = navController)
-            }
-            if (isIntroScreenViewedSet()) {
-              navController.navigate(IntroRoute)
-              setIntroScreenViewed(true)
             }
           }
         }
@@ -452,14 +467,22 @@ class MainActivity : ComponentActivity() {
     }
     deepLinkUri(intent)?.let { uri ->
       val nav = deepLinkNavigator
-      if (nav != null) {
-        if (!nav.handle(uri)) {
-          TSLog.d(TAG, "Deep link handler returned false for $uri")
-        }
+      if (
+          nav != null &&
+              !(uri.encodedPath == AUTH_KEY_LOGIN_PATH &&
+                  navController.currentDestination?.hasRoute<IntroRoute>() == true)
+      ) {
+        nav.handle(uri)
       } else {
         pendingDeepLink = uri
       }
     }
+  }
+
+  private fun prefillAuthKey(entry: NavBackStackEntry, authKey: String) {
+    val factory =
+        LoginWithAuthKeyViewModelFactory(LoginActionsDataSourceImpl(addProfileForAuthKey = true))
+    ViewModelProvider(entry, factory)[LoginWithAuthKeyViewModel::class.java].authKey.value = authKey
   }
 
   private fun deepLinkUri(intent: Intent?): Uri? {

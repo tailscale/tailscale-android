@@ -3,6 +3,8 @@
 
 package com.tailscale.ipn.ui.view
 
+import android.net.VpnService
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,14 +27,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tailscale.ipn.R
+import com.tailscale.ipn.VpnPermissionContract
 import com.tailscale.ipn.ui.components.Header
 import com.tailscale.ipn.ui.dataSource.AuthKeyLoginDataSource
 import com.tailscale.ipn.ui.dataSource.CustomControlURLLoginDataSource
@@ -97,10 +104,22 @@ fun LoginWithCustomControlURLView(
 fun LoginWithAuthKeyView(
     customLoginNav: CustomLoginNav,
     dataSource: AuthKeyLoginDataSource,
+    onVpnPrepared: () -> Unit,
 ) {
   val factory = remember(dataSource) { LoginWithAuthKeyViewModelFactory(dataSource) }
   val loginWithAuthKeyViewModel: LoginWithAuthKeyViewModel = viewModel(factory = factory)
   val error by loginWithAuthKeyViewModel.errorDialog.collectAsStateWithLifecycle()
+  val authKey by loginWithAuthKeyViewModel.authKey.collectAsStateWithLifecycle()
+  val context = LocalContext.current
+  val vpnPermissionLauncher =
+      rememberLauncherForActivityResult(VpnPermissionContract()) { granted ->
+        val submittedKey = loginWithAuthKeyViewModel.authKeyAwaitingVpnPermission
+        loginWithAuthKeyViewModel.authKeyAwaitingVpnPermission = null
+        if (granted && submittedKey != null) {
+          onVpnPrepared()
+          loginWithAuthKeyViewModel.setAuthKey(submittedKey, customLoginNav.onNavigateHome)
+        }
+      }
 
   val strings =
       LoginViewStrings(
@@ -122,8 +141,19 @@ fun LoginWithAuthKeyView(
     LoginView(
         innerPadding = innerPadding,
         strings = strings,
-        onSubmitAction = {
-          loginWithAuthKeyViewModel.setAuthKey(it, customLoginNav.onNavigateHome)
+        textVal = authKey,
+        onTextChange = { loginWithAuthKeyViewModel.authKey.value = it },
+        isPassword = true,
+        onSubmitAction = { submittedKey ->
+          if (loginWithAuthKeyViewModel.authKeyAwaitingVpnPermission == null) {
+            val permissionIntent = if (submittedKey.isEmpty()) null else VpnService.prepare(context)
+            if (permissionIntent == null) {
+              loginWithAuthKeyViewModel.setAuthKey(submittedKey, customLoginNav.onNavigateHome)
+            } else {
+              loginWithAuthKeyViewModel.authKeyAwaitingVpnPermission = submittedKey
+              vpnPermissionLauncher.launch(permissionIntent)
+            }
+          }
         },
     )
   }
@@ -139,7 +169,18 @@ private fun LoginView(
     onSubmitAction: (String) -> Unit,
 ) {
   var textVal by remember { mutableStateOf("") }
+  LoginView(innerPadding, strings, textVal, { textVal = it }, false, onSubmitAction)
+}
 
+@Composable
+private fun LoginView(
+    innerPadding: PaddingValues,
+    strings: LoginViewStrings,
+    textVal: String,
+    onTextChange: (String) -> Unit,
+    isPassword: Boolean,
+    onSubmitAction: (String) -> Unit,
+) {
   Column(
       modifier =
           Modifier.padding(innerPadding)
@@ -165,7 +206,9 @@ private fun LoginView(
                   ),
               textStyle = MaterialTheme.typography.bodyMedium,
               value = textVal,
-              onValueChange = { textVal = it },
+              onValueChange = onTextChange,
+              visualTransformation =
+                  if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
               placeholder = {
                 Text(strings.placeholder, style = MaterialTheme.typography.bodySmall)
               },
@@ -173,6 +216,7 @@ private fun LoginView(
                   KeyboardOptions(
                       capitalization = KeyboardCapitalization.None,
                       imeAction = ImeAction.Go,
+                      keyboardType = if (isPassword) KeyboardType.Password else KeyboardType.Text,
                   ),
               keyboardActions = KeyboardActions(onGo = { onSubmitAction(textVal) }),
           )

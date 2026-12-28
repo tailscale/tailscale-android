@@ -133,6 +133,7 @@ fun MainView(
     loginAtUrl: (String) -> Unit,
     navigation: MainViewNavigation,
     viewModel: MainViewModel,
+    canRequestVpnAutomatically: () -> Boolean = { true },
 ) {
   val currentPingDevice by viewModel.pingViewModel.peer.collectAsState()
   val healthIcon by viewModel.healthIcon.collectAsState()
@@ -257,7 +258,11 @@ fun MainView(
                 { viewModel.login() },
                 loginAtUrl,
                 netmap?.SelfNode,
-                { viewModel.showVPNPermissionLauncherIfUnauthorized() },
+                {
+                  if (canRequestVpnAutomatically()) {
+                    viewModel.showVPNPermissionLauncherIfUnauthorized()
+                  }
+                },
             )
           }
         }
