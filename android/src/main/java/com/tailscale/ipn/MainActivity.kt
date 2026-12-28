@@ -60,9 +60,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.tailscale.ipn.mdm.MDMSettings
 import com.tailscale.ipn.mdm.ShowHide
+import com.tailscale.ipn.ui.components.TaildropDirectoryPickerPrompt
 import com.tailscale.ipn.ui.dataSource.HealthDataSourceImpl
 import com.tailscale.ipn.ui.dataSource.LoginQRDataSourceImpl
 import com.tailscale.ipn.ui.dataSource.PeerDetailsDataSourceImpl
+import com.tailscale.ipn.ui.dataSource.PingDataSourceImpl
 import com.tailscale.ipn.ui.model.Ipn
 import com.tailscale.ipn.ui.navigation.ExitNodesRoute
 import com.tailscale.ipn.ui.navigation.HealthRoute
@@ -88,7 +90,6 @@ import com.tailscale.ipn.ui.view.MainViewNavigation
 import com.tailscale.ipn.ui.view.PeerDetailsView
 import com.tailscale.ipn.ui.view.PrimaryActionButton
 import com.tailscale.ipn.ui.view.SearchView
-import com.tailscale.ipn.ui.view.TaildropDirectoryPickerPrompt
 import com.tailscale.ipn.ui.viewModel.AppViewModel
 import com.tailscale.ipn.ui.viewModel.MainViewModel
 import com.tailscale.ipn.ui.viewModel.MainViewModelFactory
@@ -306,10 +307,12 @@ class MainActivity : ComponentActivity() {
                   )
 
               composable<MainRoute>(enterTransition = { fadeIn(animationSpec = tween(150)) }) {
+                val pingDataSource = remember { PingDataSourceImpl() }
                 MainView(
                     loginAtUrl = ::login,
                     navigation = mainViewNav,
                     viewModel = viewModel,
+                    pingDataSource = pingDataSource,
                 )
               }
               composable<SearchRoute> {
@@ -331,10 +334,12 @@ class MainActivity : ComponentActivity() {
               composable<PeerDetailsRoute> { entry ->
                 val route = entry.toRoute<PeerDetailsRoute>()
                 val dataSource = remember { PeerDetailsDataSourceImpl() }
+                val pingDataSource = remember { PingDataSourceImpl() }
                 PeerDetailsView(
                     onNavigateBack = { navController.popBackStack() },
                     nodeId = route.nodeId,
                     dataSource = dataSource,
+                    pingDataSource = pingDataSource,
                 )
               }
               composable<IntroRoute>(exitTransition = { fadeOut(animationSpec = tween(150)) }) {
