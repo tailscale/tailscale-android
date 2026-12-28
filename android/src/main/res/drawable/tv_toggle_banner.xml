@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Tailscale Inc & AUTHORS -->
+<!-- SPDX-License-Identifier: BSD-3-Clause -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path
+        android:fillColor="#242424"
+        android:pathData="M0,0h320v180h-320z" />
+    <path
+        android:fillColor="#666666"
+        android:pathData="M80,74a5,5 0,1 0,10 0a5,5 0,1 0,-10 0z" />
+    <path
+        android:fillColor="#666666"
+        android:pathData="M96,74a5,5 0,1 0,10 0a5,5 0,1 0,-10 0z" />
+    <path
+        android:fillColor="#666666"
+        android:pathData="M112,74a5,5 0,1 0,10 0a5,5 0,1 0,-10 0z" />
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M80,90a5,5 0,1 0,10 0a5,5 0,1 0,-10 0z" />
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M96,90a5,5 0,1 0,10 0a5,5 0,1 0,-10 0z" />
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M112,90a5,5 0,1 0,10 0a5,5 0,1 0,-10 0z" />
+    <path
+        android:fillColor="#666666"
+        android:pathData="M80,106a5,5 0,1 0,10 0a5,5 0,1 0,-10 0z" />
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M96,106a5,5 0,1 0,10 0a5,5 0,1 0,-10 0z" />
+    <path
+        android:fillColor="#666666"
+        android:pathData="M112,106a5,5 0,1 0,10 0a5,5 0,1 0,-10 0z" />
+    <group
+        android:scaleX="4.5"
+        android:scaleY="4.5"
+        android:translateX="141"
+        android:translateY="36">
+        <path
+            android:fillColor="#ffffff"
+            android:pathData="M17,7L7,7c-2.76,0 -5,2.24 -5,5s2.24,5 5,5h10c2.76,0 5,-2.24 5,-5s-2.24,-5 -5,-5zM17,15c-1.66,0 -3,-1.34 -3,-3s1.34,-3 3,-3 3,1.34 3,3 -1.34,3 -3,3z" />
+    </group>
+</vector>
