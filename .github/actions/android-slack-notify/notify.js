@@ -63,9 +63,9 @@ exports.self = async ({ github, context, core, exec }) => {
   const ref = env.GITHUB_WORKFLOW_REF;
   const path = (ref.startsWith(prefix) ? ref.slice(prefix.length) : ref).split("@")[0];
   const all = await checks(exec);
-  const self = all.find((check) => check.path === path);
+  const self = all.find((check) => check.path === path && (!env.CHECK || check.slug === env.CHECK));
   if (!self) {
-    throw new Error(`${path} is missing from the checks table in message.jq`);
+    throw new Error(`${path} (check ${env.CHECK || "unset"}) is missing from the checks table in message.jq`);
   }
 
   const job = await jobs(github, context, env.GITHUB_RUN_ID, env.GITHUB_RUN_ATTEMPT).then(
@@ -134,14 +134,26 @@ exports.wait = async ({ github, context, core, exec }) => {
             event: "pull_request",
             per_page: 100,
           });
-          run = (data.workflow_runs || [])
+          // A PR's label event starts a run of the same workflow that skips
+          // most of its jobs, so look past runs that skipped this one.
+          const runs = (data.workflow_runs || [])
             .filter((r) => r.path === path)
-            .reduce((newest, r) => (newest && newest.run_number > r.run_number ? newest : r), undefined);
+            .sort((a, b) => b.run_number - a.run_number);
+          for (const r of runs) {
+            const j = (await jobs(github, context, r.id, r.run_attempt)).find((j) => j.name === name) || {};
+            if (!run) {
+              [run, found] = [r, j];
+            }
+            if (!(j.status === "completed" && j.conclusion === "skipped")) {
+              [run, found] = [r, j];
+              break;
+            }
+          }
         }
         if (!run) {
           return { result: "missing" };
         }
-        found = (await jobs(github, context, run.id, run.run_attempt)).find((j) => j.name === name) || {};
+        found = found || (await jobs(github, context, run.id, run.run_attempt)).find((j) => j.name === name) || {};
       } catch {
         return { result: "unknown" };
       }
