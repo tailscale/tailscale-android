@@ -12,6 +12,7 @@ import com.tailscale.ipn.ui.model.FavoritesRequest
 import com.tailscale.ipn.ui.model.Ipn
 import com.tailscale.ipn.ui.model.IpnLocal
 import com.tailscale.ipn.ui.model.IpnState
+import com.tailscale.ipn.ui.model.ServiceDetails
 import com.tailscale.ipn.ui.model.StableNodeID
 import com.tailscale.ipn.ui.model.Tailcfg
 import com.tailscale.ipn.ui.util.InputStreamAdapter
@@ -53,6 +54,7 @@ private object Endpoint {
   const val TAILFS_SERVER_ADDRESS = "tailfs/fileserver-address"
   const val ENABLE_EXIT_NODE = "set-use-exit-node-enabled"
   const val FAVORITES = "pins"
+  const val SERVICES = "services"
 }
 
 typealias StatusResponseHandler = (Result<IpnState.Status>) -> Unit
@@ -210,6 +212,13 @@ class Client(
   fun setFavorites(favorites: FavoritesRequest, responseHandler: (Result<Favorites>) -> Unit) {
     val body = Json.encodeToString(favorites).toByteArray()
     return post(Endpoint.FAVORITES, body, responseHandler = responseHandler)
+  }
+
+  // Services
+
+  // Tailscale Services this node can access, keyed by service name (e.g. "svc:grafana").
+  fun services(responseHandler: (Result<Map<String, ServiceDetails>>) -> Unit) {
+    get(Endpoint.SERVICES, responseHandler = responseHandler)
   }
 
   private inline fun <reified T> get(
