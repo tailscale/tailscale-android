@@ -26,7 +26,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.EnterTransition
@@ -92,7 +91,6 @@ import com.tailscale.ipn.ui.view.TaildropDirectoryPickerPrompt
 import com.tailscale.ipn.ui.viewModel.AppViewModel
 import com.tailscale.ipn.ui.viewModel.MainViewModel
 import com.tailscale.ipn.ui.viewModel.MainViewModelFactory
-import com.tailscale.ipn.ui.viewModel.PermissionsViewModel
 import com.tailscale.ipn.util.ShareFileHelper
 import com.tailscale.ipn.util.TSLog
 import kotlinx.coroutines.Dispatchers
@@ -108,8 +106,6 @@ class MainActivity : ComponentActivity() {
   private lateinit var viewModel: MainViewModel
   private var deepLinkNavigator: DeepLinkNavigator? = null
   private var pendingDeepLink: Uri? = null
-
-  val permissionsViewModel: PermissionsViewModel by viewModels()
 
   companion object {
     private const val TAG = "Main Activity"
@@ -207,8 +203,7 @@ class MainActivity : ComponentActivity() {
                 try {
                   // Wake any waiting transfer first, so a prefs failure below can't strand it.
                   ShareFileHelper.setUri(uri.toString())
-                  TaildropDirectoryStore.saveFileDirectory(uri)
-                  permissionsViewModel.refreshCurrentDir()
+                  App.get().taildropDirectoryStore.save(uri)
                 } catch (e: Exception) {
                   TSLog.e("MainActivity", "Failed to set Taildrop root: $e")
                 }
@@ -253,7 +248,7 @@ class MainActivity : ComponentActivity() {
                     onClick = {
                       showDialog = false
                       appViewModel.directoryPickerLauncher?.launch(null)
-                    }
+                    },
                 ) {
                   Text(text = stringResource(id = R.string.taildrop_directory_picker_button))
                 }
@@ -345,7 +340,6 @@ class MainActivity : ComponentActivity() {
                   navController = navController,
                   mainViewModel = viewModel,
                   appViewModel = appViewModel,
-                  permissionsViewModel = permissionsViewModel,
                   directoryPickerLauncher = directoryPickerLauncher,
                   onOpenAppSettings = ::openApplicationSettings,
               )

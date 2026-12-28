@@ -14,6 +14,7 @@ import com.tailscale.ipn.ui.dataSource.DNSSettingsDataSourceImpl
 import com.tailscale.ipn.ui.dataSource.LoginActionsDataSourceImpl
 import com.tailscale.ipn.ui.dataSource.SettingsDataSourceImpl
 import com.tailscale.ipn.ui.dataSource.SubnetRoutingDataSourceImpl
+import com.tailscale.ipn.ui.dataSource.TaildropDirectoryDataSourceImpl
 import com.tailscale.ipn.ui.dataSource.TailnetLockSetupDataSourceImpl
 import com.tailscale.ipn.ui.dataSource.UserSwitcherDataSourceImpl
 import com.tailscale.ipn.ui.view.AboutView
@@ -34,7 +35,6 @@ import com.tailscale.ipn.ui.view.UserSwitcherView
 import com.tailscale.ipn.ui.viewModel.AppViewModel
 import com.tailscale.ipn.ui.viewModel.CustomLoginNav
 import com.tailscale.ipn.ui.viewModel.MainViewModel
-import com.tailscale.ipn.ui.viewModel.PermissionsViewModel
 import com.tailscale.ipn.ui.viewModel.SettingsNav
 import com.tailscale.ipn.ui.viewModel.UserSwitcherNav
 import kotlinx.serialization.Serializable
@@ -73,7 +73,6 @@ fun NavGraphBuilder.settingsGraph(
     navController: NavHostController,
     mainViewModel: MainViewModel,
     appViewModel: AppViewModel,
-    permissionsViewModel: PermissionsViewModel,
     directoryPickerLauncher: ActivityResultLauncher<Uri?>,
     onOpenAppSettings: () -> Unit,
 ) {
@@ -153,17 +152,20 @@ fun NavGraphBuilder.settingsGraph(
       )
     }
     composable<PermissionsRoute> {
+      val dataSource = remember { TaildropDirectoryDataSourceImpl() }
       PermissionsView(
           navController.backTo<SettingsRoute>(),
           { navController.navigate(TaildropDirRoute) },
           { navController.navigate(NotificationsRoute) },
+          dataSource = dataSource,
       )
     }
     composable<TaildropDirRoute> {
+      val dataSource = remember { TaildropDirectoryDataSourceImpl() }
       TaildropDirView(
           navController.backTo<PermissionsRoute>(),
           directoryPickerLauncher,
-          permissionsViewModel,
+          dataSource = dataSource,
       )
     }
     composable<NotificationsRoute> {
