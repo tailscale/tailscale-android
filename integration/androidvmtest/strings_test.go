@@ -30,6 +30,7 @@ const (
 	strDNSSettings              = "dns_settings"
 	strDeleteRoute              = "delete_route"
 	strDisable                  = "disable"
+	strDisconnectScreenOff      = "disconnect_while_screen_off"
 	strExitNode                 = "exit_node"
 	strFailedToSave             = "failed_to_save"
 	strGetStarted               = "getStarted"
@@ -69,6 +70,7 @@ var smokeStrings = []string{
 	strDNSSettings,
 	strDeleteRoute,
 	strDisable,
+	strDisconnectScreenOff,
 	strExitNode,
 	strFailedToSave,
 	strGetStarted,

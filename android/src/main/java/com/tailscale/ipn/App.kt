@@ -47,13 +47,18 @@ import java.net.NetworkInterface
 import java.security.GeneralSecurityException
 import java.util.Collections
 import java.util.Locale
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import libtailscale.Libtailscale
@@ -267,8 +272,21 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
         )[AppViewModel::class.java]
   }
 
+  private val wantRunningEdits = Mutex()
+
   fun setWantRunning(wantRunning: Boolean, onSuccess: (() -> Unit)? = null) {
-    val callback: (Result<Ipn.Prefs>) -> Unit = { result ->
+    // Send one edit at a time and in call order, so that the last one wins when the screen turns
+    // off and on again quickly.
+    applicationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+      val result = wantRunningEdits.withLock {
+        suspendCoroutine<Result<Ipn.Prefs>> { continuation ->
+          Client(applicationScope).editPrefs(
+              Ipn.MaskedPrefs().apply { WantRunning = wantRunning }
+          ) {
+            continuation.resume(it)
+          }
+        }
+      }
       result.fold(
           onSuccess = { onSuccess?.invoke() },
           onFailure = { error ->
@@ -276,8 +294,6 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
           },
       )
     }
-    Client(applicationScope)
-        .editPrefs(Ipn.MaskedPrefs().apply { WantRunning = wantRunning }, callback)
   }
 
   // encryptToPref a byte array of data using the Jetpack Security
@@ -575,6 +591,8 @@ open class UninitializedApp : Application() {
     private const val ALLOW_SELECTED_APPS_KEY = "allowSelectedApps"
 
     private const val IS_CLIENT_LOGGING_ENABLED_KEY = "isClientLoggingEnabled"
+    private const val DISCONNECT_WHILE_SCREEN_OFF_KEY = "disconnectWhileScreenOff"
+    private const val PAUSED_BY_SCREEN_OFF_KEY = "pausedByScreenOff"
     // File for shared preferences that are not encrypted.
     private const val UNENCRYPTED_PREFERENCES = "unencrypted"
     private lateinit var appInstance: UninitializedApp
@@ -611,6 +629,21 @@ open class UninitializedApp : Application() {
   /** This function can be called without initializing the App. */
   fun isAbleToStartVPN(): Boolean {
     return getUnencryptedPrefs().getBoolean(ABLE_TO_START_VPN_KEY, false)
+  }
+
+  fun isDisconnectWhileScreenOffEnabled(): Boolean =
+      getUnencryptedPrefs().getBoolean(DISCONNECT_WHILE_SCREEN_OFF_KEY, false)
+
+  fun setDisconnectWhileScreenOffEnabled(enabled: Boolean) {
+    getUnencryptedPrefs().edit { putBoolean(DISCONNECT_WHILE_SCREEN_OFF_KEY, enabled) }
+  }
+
+  /** Whether the VPN is down only because the screen is off. See [ScreenOffDisconnect]. */
+  fun isPausedByScreenOff(): Boolean =
+      getUnencryptedPrefs().getBoolean(PAUSED_BY_SCREEN_OFF_KEY, false)
+
+  fun setPausedByScreenOff(paused: Boolean) {
+    getUnencryptedPrefs().edit { putBoolean(PAUSED_BY_SCREEN_OFF_KEY, paused) }
   }
 
   private fun getUnencryptedPrefs(): SharedPreferences {
@@ -720,15 +753,27 @@ open class UninitializedApp : Application() {
       hideDisconnectAction: Boolean,
       exitNodeName: String? = null,
   ): Notification {
-    val title = getString(if (vpnRunning) R.string.connected else R.string.not_connected)
+    val paused = isPausedByScreenOff()
+    val title =
+        getString(
+            when {
+              paused -> R.string.disconnected_while_screen_off
+              vpnRunning -> R.string.connected
+              else -> R.string.not_connected
+            }
+        )
     val message =
-        if (vpnRunning && exitNodeName != null) {
+        if (vpnRunning && !paused && exitNodeName != null) {
           getString(R.string.using_exit_node, exitNodeName)
         } else null
-    val icon = if (vpnRunning) R.drawable.ic_notification else R.drawable.ic_notification_disabled
+    val icon =
+        if (vpnRunning && !paused) R.drawable.ic_notification
+        else R.drawable.ic_notification_disabled
+    // While paused, the VPN reconnects by itself, so offer to stop that.
+    val offerDisconnect = vpnRunning || paused
     val action =
-        if (vpnRunning) IPNReceiver.INTENT_DISCONNECT_VPN else IPNReceiver.INTENT_CONNECT_VPN
-    val actionLabel = getString(if (vpnRunning) R.string.disconnect else R.string.connect)
+        if (offerDisconnect) IPNReceiver.INTENT_DISCONNECT_VPN else IPNReceiver.INTENT_CONNECT_VPN
+    val actionLabel = getString(if (offerDisconnect) R.string.disconnect else R.string.connect)
     val buttonIntent = Intent(this, IPNReceiver::class.java).apply { this.action = action }
     val pendingButtonIntent: PendingIntent =
         PendingIntent.getBroadcast(
