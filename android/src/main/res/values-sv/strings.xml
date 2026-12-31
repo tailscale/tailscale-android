@@ -54,7 +54,7 @@
     <string name="bug_report_instructions_prefix">För att rapportera ett fel,&#160;</string>
     <string name="bug_report_instructions_linktext">kontakta vår support&#160;</string>
     <string name="bug_report_instructions_suffix"> och ange identifieraren nedan.</string>
-    <string name="bug_report_id_desc">Detta id hjälper oss att hitta händelsen i våra diagnostikloggar. Processen delar inte några personuppgifter.</string>
+    <string name="bug_report_id_desc">Detta ID hjälper oss att hitta händelsen i våra diagnostikloggar. Processen delar inte några personuppgifter.</string>
     <string name="settings_title">Inställningar</string>
     <string name="settings_admin_prefix">"Hantera inställningarna för ditt tailnet i "</string>
     <string name="settings_admin_link">administrationskonsolen</string>
@@ -124,7 +124,7 @@
     <string name="auth_key_menu">Använd en autentiseringsnyckel</string>
     <string name="auth_key_title">Lägg till ett konto med en autentiseringsnyckel</string>
     <string name="auth_key_explanation">Ange en giltig autentiseringsnyckel från Tailscales administrationskonsol</string>
-    <string name="auth_key_placeholder">Ange autentiseringsnyckeln</string>
+    <string name="auth_key_placeholder">t.ex. tskey-auth-…</string>
     <string name="invalidAuthKey">Autentiseringsnyckeln har fel format.</string>
     <string name="invalidAuthKeyTitle">Ogiltig nyckel</string>
     <string name="custom_control_url_title">URL till egen styrserver</string>
@@ -277,7 +277,7 @@
     <string name="onboarding_flow">Hoppa över introduktionen</string>
     <string name="an_unknown_error_occurred_please_try_again">Ett okänt fel uppstod. Försök igen.</string>
     <string name="request_timed_out_make_sure_that_is_online">Begäran tog för lång tid. Kontrollera att ”%1$s” är ansluten.</string>
-    <string name="split_tunneling">Delad tunnling för appar</string>
+    <string name="split_tunneling">Delad VPN-tunnel för appar</string>
     <string name="your_current_selection_will_be_cleared">Ditt nuvarande urval kommer att rensas.</string>
     <string name="filter_apps_allowed_to_access_tailscale">Välj vilka appar som får använda Tailscale.</string>
     <string name="selected_apps_will_access_the_internet_directly_without_using_tailscale">De appar du väljer ansluter till internet utan att använda Tailscale.</string>
