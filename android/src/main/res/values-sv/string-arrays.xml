@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string-array name="hidden_network_devices_labels">
-        <item>Aktuell användares enheter</item>
+        <item>Den aktuella användarens enheter</item>
         <item>Andra användares enheter</item>
         <item>Taggade enheter</item>
     </string-array>
