@@ -309,14 +309,24 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
   fun getEncryptedPrefs(): SharedPreferences = encryptedPrefsInstance
 
   private val encryptedPrefsInstance: SharedPreferences by lazy {
-    val key = MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
-    EncryptedSharedPreferences.create(
-        this,
-        "secret_shared_prefs",
-        key,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-    )
+    try {
+      val key = MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+      EncryptedSharedPreferences.create(
+          this,
+          "secret_shared_prefs",
+          key,
+          EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+          EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+      )
+    } catch (e: Exception) {
+      // Some ROMs have a broken KeyMaster HAL (observed on Allwinner
+      // Android 8.1: KeyMaster_V2_Add_Rng_Entropy fails with -64), making
+      // AndroidKeyStore key generation fail deterministically. Degrade to
+      // plain preferences instead of crashing on startup; the state store
+      // simply re-logs in.
+      TSLog.w("App", "EncryptedSharedPreferences unavailable, using plain prefs fallback: $e")
+      getSharedPreferences("secret_shared_prefs_plaintext_fallback", MODE_PRIVATE)
+    }
   }
 
   fun getStoredDirectoryUri(): Uri? {
