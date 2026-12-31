@@ -65,10 +65,16 @@ export VERSION_CODE_BASE
 LIBTAILSCALE_AAR := android/libs/libtailscale.aar
 UNSTRIPPED_AAR := android/libs/libtailscale_unstripped.aar
 
-# GOJNI_SO_PATH is the libgojni.so within the AAR that we strip and from which
-# we extract debug symbols.
+# GOJNI_SO_PATH is the libgojni.so within the AAR from which we extract
+# debug symbols. (Stripping below applies to every ABI in the AAR.) For a
+# single-arch GOMOBILE_TARGET it must name that arch's libgojni.so, or the
+# unstripped-AAR extraction fails; the default all-arch build uses arm64.
 ifeq ($(GOMOBILE_TARGET),android/amd64)
 GOJNI_SO_PATH := jni/x86_64/libgojni.so
+else ifeq ($(GOMOBILE_TARGET),android/arm)
+GOJNI_SO_PATH := jni/armeabi-v7a/libgojni.so
+else ifeq ($(GOMOBILE_TARGET),android/386)
+GOJNI_SO_PATH := jni/x86/libgojni.so
 else
 GOJNI_SO_PATH := jni/arm64-v8a/libgojni.so
 endif
@@ -172,7 +178,28 @@ tailscale-debug: $(DEBUG_APK)
 
 $(DEBUG_APK): libtailscale debug-symbols version gradle-dependencies build-unstripped-aar
 	(cd android && ./gradlew test assembleDebug)
-	install -C android/build/outputs/apk/debug/android-debug.apk $@
+	# With splits.abi enabled (see android/build.gradle.kts) the fat APK is
+	# the universal split; per-arch splits land next to it as
+	# android-<abi>-debug.apk (see the apk-<abi> targets below).
+	install -C android/build/outputs/apk/debug/android-universal-debug.apk $@
+
+# Standalone single-arch debug APKs (one libgojni.so each, roughly a quarter
+# of the universal APK's size). Each depends on $(DEBUG_APK), whose
+# assembleDebug run produces every split in one Gradle invocation; the
+# install fails if the AAR was built for fewer arches than requested (check
+# GOMOBILE_TARGET), rather than silently producing an empty split.
+.PHONY: apk-armeabi-v7a apk-arm64-v8a apk-x86 apk-x86_64
+apk-armeabi-v7a: $(DEBUG_APK)
+	install -C android/build/outputs/apk/debug/android-armeabi-v7a-debug.apk tailscale-armeabi-v7a-debug.apk
+
+apk-arm64-v8a: $(DEBUG_APK)
+	install -C android/build/outputs/apk/debug/android-arm64-v8a-debug.apk tailscale-arm64-v8a-debug.apk
+
+apk-x86: $(DEBUG_APK)
+	install -C android/build/outputs/apk/debug/android-x86-debug.apk tailscale-x86-debug.apk
+
+apk-x86_64: $(DEBUG_APK)
+	install -C android/build/outputs/apk/debug/android-x86_64-debug.apk tailscale-x86_64-debug.apk
 
 # Builds the release AAB and signs it (phone/tablet/chromeOS variant)
 .PHONY: release
@@ -271,12 +298,16 @@ libgojni.so.stripped: libgojni.so.unstripped
 	@echo "Stripping debug symbols from libgojni.so..."
 	$(STRIP_TOOL) --strip-debug libgojni.so.unstripped libgojni.so.stripped
 
-$(LIBTAILSCALE_AAR): libgojni.so.stripped $(UNSTRIPPED_AAR)
+$(LIBTAILSCALE_AAR): $(UNSTRIPPED_AAR)
 	@echo "Repackaging AAR with stripped libgojni.so..."
 	rm -rf temp_aar
 	mkdir temp_aar
 	unzip $(ABS_UNSTRIPPED_AAR) -d temp_aar
-	cp libgojni.so.stripped temp_aar/$(GOJNI_SO_PATH)
+	# Strip every arch's libgojni.so, not just GOJNI_SO_PATH's: otherwise the
+	# armeabi-v7a/x86/x86_64 splits keep full debug symbols and bloat.
+	for so in temp_aar/jni/*/libgojni.so; do \
+		$(STRIP_TOOL) --strip-debug $$so; \
+	done
 	(cd temp_aar && zip -r ../$(LIBTAILSCALE_AAR) .)
 	rm -rf temp_aar
 

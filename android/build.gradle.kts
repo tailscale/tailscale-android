@@ -1,4 +1,6 @@
+import java.util.Collections
 import java.util.Properties
+import java.util.zip.ZipFile
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -63,6 +65,23 @@ android {
       )
     }
   }
+
+  // Emit one standalone APK per ABI bundled in libtailscale.aar, plus the
+  // universal APK, so a single-arch build can be side-loaded (e.g. an
+  // armeabi-v7a-only APK for a 32-bit device) instead of the ~100 MB fat
+  // APK carrying every ABI's libgojni.so. The ABI list comes from the AAR
+  // itself: building the AAR for a single arch (GOMOBILE_TARGET=android/amd64
+  // for the x86_64 CI emulator) yields only that arch's split, never an
+  // empty split that would install but crash with UnsatisfiedLinkError.
+  // Release AABs are unaffected; bundletool splits those per ABI itself.
+  splits {
+    abi {
+      isEnable = true
+      reset()
+      include(*libtailscaleAbis().toTypedArray())
+      isUniversalApk = true
+    }
+  }
 }
 
 dependencies {
@@ -123,6 +142,27 @@ dependencies {
   testImplementation(libs.mockito.core)
   testImplementation(libs.mockito.kotlin)
   testImplementation(libs.kotlinx.coroutines.test)
+}
+
+// ABIs present in the gomobile AAR (jni/<abi>/libgojni.so), in gomobile's
+// -target android order. Falls back to all four when the AAR has not been
+// built yet (e.g. Kotlin-only iteration in Android Studio).
+fun libtailscaleAbis(): List<String> {
+  val known = listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+  val aar = project.file("libs/libtailscale.aar")
+  if (!aar.exists()) {
+    return known
+  }
+  val found = mutableSetOf<String>()
+  ZipFile(aar).use { zip ->
+    for (entry in Collections.list(zip.entries())) {
+      val parts = entry.name.split("/")
+      if (parts.size >= 3 && parts[0] == "jni" && parts[1] in known) {
+        found.add(parts[1])
+      }
+    }
+  }
+  return if (found.isEmpty()) known else known.filter { it in found }
 }
 
 fun getLocalProperty(key: String, defaultValue: String): String {

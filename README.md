@@ -134,6 +134,17 @@ make apk
 make install
 ```
 
+`make apk` (and `./gradlew assembleDebug`) emits a standalone APK per CPU
+architecture bundled in the gomobile AAR — `tailscale-armeabi-v7a-debug.apk`,
+`tailscale-arm64-v8a-debug.apk`, `tailscale-x86-debug.apk`, and
+`tailscale-x86_64-debug.apk`, via the `apk-<abi>` make targets — alongside
+the universal (all-ABI) `tailscale-debug.apk`. Use a single-arch APK for
+side-loading onto a device that only supports that ABI (for example a
+32-bit `armeabi-v7a` device): it is roughly a quarter of the universal
+APK's size. The splits mirror the AAR, so with a single-arch
+`GOMOBILE_TARGET` (as CI uses for the x86_64 emulator) only that
+architecture's APK is produced.
+
 ## Building a release
 
 Use `make tag_release` to stamp the Play Store version code, update the version
