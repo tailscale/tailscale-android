@@ -124,6 +124,9 @@
     <string name="add_account">Add another account</string>
     <string name="add_account_short">Add account</string>
     <string name="reauthenticate">Reauthenticate</string>
+    <string name="next_account">Switch to next account</string>
+    <string name="previous_account">Switch to previous account</string>
+    <string name="switched_account">Switched to %1$s</string>
     <string name="switch_user_failed">Unable to switch users. Please try again.</string>
     <string name="add_profile_failed">Unable to add a new profile. Please try again.</string>
     <string name="invalidCustomUrl">Please enter a valid URL in the form https://server.com</string>

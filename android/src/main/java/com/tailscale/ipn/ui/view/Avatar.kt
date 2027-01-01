@@ -36,20 +36,22 @@ import com.tailscale.ipn.ui.util.conditional
 @Composable
 fun Avatar(
     profile: IpnLocal.LoginProfile?,
+    modifier: Modifier = Modifier,
     size: Int = 50,
     isTv: Boolean,
     action: (() -> Unit)? = null,
     isFocusable: Boolean = false,
+    content: @Composable () -> Unit = { AvatarImage(profile, size, isTv) },
 ) {
   val isFocused = remember { mutableStateOf(false) }
   val focusManager = LocalFocusManager.current
-  val isIconLoaded = remember { mutableStateOf(false) }
 
   // Outer Box for the larger focusable and clickable area
   Box(
       contentAlignment = Alignment.Center,
       modifier =
-          Modifier.conditional(isTv, { padding(4.dp) })
+          modifier
+              .conditional(isTv, { padding(4.dp) })
               .conditional(
                   isTv && isFocusable,
                   {
@@ -76,33 +78,46 @@ fun Avatar(
         contentAlignment = Alignment.Center,
         modifier = Modifier.size(size.dp).clip(CircleShape),
     ) {
-      // Always display the default icon as a background layer
-      if (!isIconLoaded.value) {
-        Icon(
-            imageVector = Icons.Default.Person,
-            contentDescription = stringResource(R.string.settings_title),
-            modifier =
-                Modifier.conditional(
-                        isTv,
-                        { size((size * 0.8f).dp) },
-                    )
-                    .clip(CircleShape), // Icon size slightly smaller than the Box
-        )
-      }
+      content()
+    }
+  }
+}
 
-      // Overlay the profile picture if available
-      profile?.UserProfile?.ProfilePicURL?.let { url ->
-        AsyncImage(
-            model = url,
-            modifier = Modifier.size(size.dp).clip(CircleShape),
-            contentDescription = null,
-            onState = { state ->
-              if (state is AsyncImagePainter.State.Success) {
-                isIconLoaded.value = true
-              }
-            },
-        )
-      }
+@Composable
+internal fun AvatarImage(
+    profile: IpnLocal.LoginProfile?,
+    size: Int,
+    isTv: Boolean,
+    modifier: Modifier = Modifier,
+) {
+  val isIconLoaded = remember(profile?.ID) { mutableStateOf(false) }
+  Box(contentAlignment = Alignment.Center, modifier = modifier.size(size.dp)) {
+    // Always display the default icon as a background layer
+    if (!isIconLoaded.value) {
+      Icon(
+          imageVector = Icons.Default.Person,
+          contentDescription = stringResource(R.string.settings_title),
+          modifier =
+              Modifier.conditional(
+                      isTv,
+                      { size((size * 0.8f).dp) },
+                  )
+                  .clip(CircleShape), // Icon size slightly smaller than the Box
+      )
+    }
+
+    // Overlay the profile picture if available
+    profile?.UserProfile?.ProfilePicURL?.let { url ->
+      AsyncImage(
+          model = url,
+          modifier = Modifier.size(size.dp).clip(CircleShape),
+          contentDescription = null,
+          onState = { state ->
+            if (state is AsyncImagePainter.State.Success) {
+              isIconLoaded.value = true
+            }
+          },
+      )
     }
   }
 }

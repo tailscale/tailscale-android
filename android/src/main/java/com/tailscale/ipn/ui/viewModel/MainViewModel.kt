@@ -17,8 +17,10 @@ import androidx.lifecycle.viewModelScope
 import com.tailscale.ipn.App
 import com.tailscale.ipn.R
 import com.tailscale.ipn.mdm.MDMSettings
+import com.tailscale.ipn.ui.dataSource.UserSwitcherDataSourceImpl
 import com.tailscale.ipn.ui.model.Favorites
 import com.tailscale.ipn.ui.model.Ipn.State
+import com.tailscale.ipn.ui.model.IpnLocal
 import com.tailscale.ipn.ui.model.Tailcfg
 import com.tailscale.ipn.ui.notifier.Notifier
 import com.tailscale.ipn.ui.util.PeerCategorizer
@@ -54,6 +56,20 @@ class MainViewModelFactory(private val appViewModel: AppViewModel) : ViewModelPr
 
 @OptIn(FlowPreview::class)
 class MainViewModel(private val appViewModel: AppViewModel) : IpnViewModel() {
+  private val accountSwitch =
+      AccountSwitch(viewModelScope, loggedInUser, currentProfileOrder, ::loadUserProfiles) {
+          profile,
+          onResult ->
+        UserSwitcherDataSourceImpl().switchProfile(viewModelScope, profile) { result ->
+          onResult(result.isSuccess)
+        }
+      }
+
+  val switchingTo: StateFlow<IpnLocal.LoginProfile?> = accountSwitch.target
+
+  fun switchProfile(profile: IpnLocal.LoginProfile, onResult: (Boolean) -> Unit): Boolean =
+      accountSwitch.start(profile, onResult)
+
   // The user readable state of the system
   val stateRes: StateFlow<Int> = MutableStateFlow(userStringRes(State.NoState, State.NoState, true))
 
