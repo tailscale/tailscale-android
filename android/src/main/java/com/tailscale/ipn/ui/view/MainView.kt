@@ -202,15 +202,14 @@ fun MainView(
             },
             trailingContent = {
               Box(modifier = Modifier.padding(8.dp), contentAlignment = Alignment.CenterEnd) {
-                when (user) {
+                when (val current = user) {
                   null -> SettingsButton { navigation.onNavigateToSettings() }
                   else -> {
-                    Avatar(
-                        profile = user,
+                    AccountAvatar(
+                        viewModel = viewModel,
+                        user = current,
                         size = 36,
-                        isTv = isAndroidTV(),
-                        { navigation.onNavigateToSettings() },
-                        isFocusable = true,
+                        action = { navigation.onNavigateToSettings() },
                     )
                   }
                 }

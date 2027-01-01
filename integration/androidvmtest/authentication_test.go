@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -124,6 +125,21 @@ func fastUserSwitching(t *testing.T, e *androidEnv, b *browserTailnet, first str
 	checkCurrentAccount(t, e, second)
 	for _, login := range []string{first, second} {
 		switchToAccount(t, e, login)
+		e.waitForProbeBody(t, b.peerURL, login)
+		checkCurrentAccount(t, e, login)
+	}
+	for i, login := range []string{first, second} {
+		showMainScreen(t, e)
+		avatar := waitForAppNode(t, e, "account avatar", withDesc(appString(t, strSettingsTitle)))
+		x, y, err := avatar.center()
+		if err != nil {
+			t.Fatal(err)
+		}
+		endY := 1
+		if i == 1 {
+			endY = 3 * y
+		}
+		e.adb.shell(t, "input", "swipe", strconv.Itoa(x), strconv.Itoa(y), strconv.Itoa(x), strconv.Itoa(endY), "250")
 		e.waitForProbeBody(t, b.peerURL, login)
 		checkCurrentAccount(t, e, login)
 	}

@@ -22,8 +22,28 @@ import com.tailscale.ipn.ui.util.set
 import com.tailscale.ipn.util.TSLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+
+// LocalAPI requests run concurrently, so an older response can arrive last.
+internal class ResponseOrder {
+  var issued = 0
+    private set
+
+  private val _applied = MutableStateFlow(0)
+  val applied: StateFlow<Int> = _applied.asStateFlow()
+
+  fun <T> forNewRequest(apply: (T) -> Unit): (T) -> Unit {
+    val request = ++issued
+    return { response ->
+      if (request > _applied.value) {
+        apply(response)
+        _applied.value = request
+      }
+    }
+  }
+}
 
 /**
  * Base model for most models in this application. Provides common facilities for watching IPN
@@ -46,6 +66,9 @@ open class IpnViewModel(
 
   val isRunningExitNode: StateFlow<Boolean> = MutableStateFlow(false)
   private var lastPrefs: Ipn.Prefs? = null
+
+  private val profilesOrder = ResponseOrder()
+  internal val currentProfileOrder = ResponseOrder()
 
   val prefs = Notifier.prefs
   val netmap = Notifier.netmap
@@ -183,17 +206,22 @@ open class IpnViewModel(
 
   // User Profiles
 
-  private fun loadUserProfiles() {
+  protected fun loadUserProfiles() {
+    val applyProfiles = profilesOrder.forNewRequest(loginProfiles::set)
     Client(viewModelScope).profiles { result ->
-      result.onSuccess(loginProfiles::set).onFailure {
+      result.onSuccess(applyProfiles).onFailure {
         TSLog.e(TAG, "Error loading profiles: ${it.message}")
       }
     }
 
+    val applyCurrent =
+        currentProfileOrder.forNewRequest<IpnLocal.LoginProfile> {
+          loggedInUser.set(if (it.isEmpty()) null else it)
+        }
     Client(viewModelScope).currentProfile { result ->
-      result
-          .onSuccess { loggedInUser.set(if (it.isEmpty()) null else it) }
-          .onFailure { TSLog.e(TAG, "Error loading current profile: ${it.message}") }
+      result.onSuccess(applyCurrent).onFailure {
+        TSLog.e(TAG, "Error loading current profile: ${it.message}")
+      }
     }
   }
 
