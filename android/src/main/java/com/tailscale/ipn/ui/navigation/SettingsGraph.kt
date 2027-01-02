@@ -31,6 +31,7 @@ import com.tailscale.ipn.ui.view.SubnetRoutingView
 import com.tailscale.ipn.ui.view.TaildropDirView
 import com.tailscale.ipn.ui.view.TailnetLockSetupView
 import com.tailscale.ipn.ui.view.UserSwitcherView
+import com.tailscale.ipn.ui.view.WifiAutoConnectView
 import com.tailscale.ipn.ui.viewModel.AppViewModel
 import com.tailscale.ipn.ui.viewModel.CustomLoginNav
 import com.tailscale.ipn.ui.viewModel.MainViewModel
@@ -44,6 +45,8 @@ import kotlinx.serialization.Serializable
 @Serializable private data object DNSSettingsRoute
 
 @Serializable private data object SplitTunnelingRoute
+
+@Serializable private data object WifiAutoConnectRoute
 
 @Serializable private data object TailnetLockRoute
 
@@ -83,6 +86,7 @@ fun NavGraphBuilder.settingsGraph(
           onNavigateToAbout = { navController.navigate(AboutRoute) },
           onNavigateToDNSSettings = { navController.navigate(DNSSettingsRoute) },
           onNavigateToSplitTunneling = { navController.navigate(SplitTunnelingRoute) },
+          onNavigateToWifiAutoConnect = { navController.navigate(WifiAutoConnectRoute) },
           onNavigateToTailnetLock = { navController.navigate(TailnetLockRoute) },
           onNavigateToSubnetRouting = { navController.navigate(SubnetRoutingRoute) },
           onNavigateToMDMSettings = { navController.navigate(MDMSettingsRoute) },
@@ -125,6 +129,9 @@ fun NavGraphBuilder.settingsGraph(
     }
     composable<SplitTunnelingRoute> {
       SplitTunnelAppPickerView(navController.backTo<SettingsRoute>())
+    }
+    composable<WifiAutoConnectRoute> {
+      WifiAutoConnectView(navController.backTo<SettingsRoute>())
     }
     composable<SubnetRoutingRoute> {
       val dataSource = remember { SubnetRoutingDataSourceImpl() }
