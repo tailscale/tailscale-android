@@ -245,7 +245,7 @@ private fun IconForTransfer(
     0 ->
         Icon(
             painter = painterResource(R.drawable.warning),
-            contentDescription = "no files",
+            contentDescription = stringResource(R.string.no_files_to_share),
             modifier = Modifier.size(32.dp),
         )
     1 -> {
@@ -265,21 +265,21 @@ private fun IconForTransfer(
       if (uri != null && getType(uri)?.startsWith("image/") == true) {
         AsyncImage(
             model = uri,
-            contentDescription = "one file",
+            contentDescription = stringResource(R.string.accessibility_single_file),
             modifier = Modifier.size(40.dp),
         )
         return
       }
       Icon(
           painter = painterResource(R.drawable.single_file),
-          contentDescription = "files",
+          contentDescription = stringResource(R.string.accessibility_single_file),
           modifier = Modifier.size(40.dp),
       )
     }
     else ->
         Icon(
             painter = painterResource(R.drawable.single_file),
-            contentDescription = "files",
+            contentDescription = stringResource(R.string.accessibility_files),
             modifier = Modifier.size(40.dp),
         )
   }
